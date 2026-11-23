@@ -14,6 +14,10 @@ if(CMAKE_INTERPROCEDURAL_OPTIMIZATION AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
   target_compile_options(metis PRIVATE -ffat-lto-objects)
 endif()
 
+if(SHARED)
+  target_link_libraries(metis GKlib)
+endif()
+
 if(METIS_INSTALL)
   install(TARGETS metis
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
