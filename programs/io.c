@@ -253,6 +253,12 @@ mesh_t *ReadMesh(params_t *params)
       if (node < 1)
         errexit("Node %"PRIDX" for element %"PRIDX" is out of bounds\n", node, i+1);
 
+      /* gk_getfilestats() counts whitespace-separated tokens, but strtoidx()
+         may parse more integers than that, so bound the write explicitly. */
+      if ((size_t)k >= ntokens)
+        errexit("The mesh file contains more node IDs than the space allocated for them "
+                "(element %"PRIDX"); the file is malformed.\n", i+1);
+
       eind[k++] = node-1;
     } 
     eptr[i+1] = k;
