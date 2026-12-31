@@ -20,9 +20,6 @@ gklib_path = $(HOME)/local
 
 BUILDDIR = build
 
-IDXWIDTH  = "\#define IDXTYPEWIDTH 32"
-REALWIDTH = "\#define REALTYPEWIDTH 32"
-
 # Process configuration options.
 CONFIG_FLAGS = -DCMAKE_VERBOSE_MAKEFILE=1
 ifneq ($(gklib_path), not-set)
@@ -32,10 +29,22 @@ ifneq ($(prefix), not-set)
     CONFIG_FLAGS += -DCMAKE_INSTALL_PREFIX="$(abspath $(prefix))"
 endif
 ifneq ($(i64), not-set)
-    IDXWIDTH  = "\#define IDXTYPEWIDTH 64"
+    ifeq ($(i64), 1)
+        CONFIG_FLAGS += -DIDX64=ON
+    else ifeq ($(i64), 0)
+        CONFIG_FLAGS += -DIDX64=OFF
+    else
+        $(error Invalid value i64=$(i64). Use i64=1 for 64-bit integers or i64=0 for 32-bit integers)
+    endif
 endif
 ifneq ($(r64), not-set)
-    REALWIDTH = "\#define REALTYPEWIDTH 64"
+    ifeq ($(r64), 1)
+        CONFIG_FLAGS += -DREAL64=ON
+    else ifeq ($(r64), 0)
+        CONFIG_FLAGS += -DREAL64=OFF
+    else
+        $(error Invalid value r64=$(r64). Use r64=1 for 64-bit floats or r64=0 for 32-bit floats)
+    endif
 endif
 ifneq ($(gdb), not-set)
     CONFIG_FLAGS += -DGDB=$(gdb)
@@ -76,11 +85,6 @@ PKGNAME=metis-$(VERNUM)
 
 define run-config
 mkdir -p $(BUILDDIR)
-mkdir -p $(BUILDDIR)/xinclude
-echo $(IDXWIDTH) > $(BUILDDIR)/xinclude/metis.h
-echo $(REALWIDTH) >> $(BUILDDIR)/xinclude/metis.h
-cat include/metis.h >> $(BUILDDIR)/xinclude/metis.h
-cp include/CMakeLists.txt $(BUILDDIR)/xinclude
 cd $(BUILDDIR) && cmake "$(CURDIR)" $(CONFIG_FLAGS)
 endef
 

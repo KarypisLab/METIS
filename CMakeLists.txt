@@ -40,26 +40,19 @@ endif(SHARED)
 
 include(./conf/gkbuild.cmake)
 
-# METIS' custom options
-#option(IDX64 "enable 64 bit ints" OFF)
-#option(REAL64 "enable 64 bit floats (i.e., double)" OFF)
-#if(IDX64)
-#  set(METIS_COPTIONS "${METIS_COPTIONS} -DIDXTYPEWIDTH=64")
-#else()
-#  set(METIS_COPTIONS "${METIS_COPTIONS} -DIDXTYPEWIDTH=32")
-#endif(IDX64)
-#if(REAL64)
-#  set(METIS_COPTIONS "${METIS_COPTIONS} -DREALTYPEWIDTH=64")
-#else()
-#  set(METIS_COPTIONS "${METIS_COPTIONS} -DREALTYPEWIDTH=32")
-#endif(REAL64)
-#
-#set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${METIS_COPTIONS}")
+# Widths of the idx_t and real_t types. The selected widths are written into
+# the generated metis.h (see include/CMakeLists.txt), which is the header that
+# the build uses and that gets installed.
+option(IDX64 "use 64-bit integers for idx_t (IDXTYPEWIDTH=64)" OFF)
+option(REAL64 "use 64-bit floating point numbers for real_t (REALTYPEWIDTH=64)" OFF)
+
+# Directory of the generated metis.h.
+set(METIS_XINCLUDE_DIR "${CMAKE_CURRENT_BINARY_DIR}/xinclude")
 
 
 # Add include directories.
 # i.e., the -I equivalent
-include_directories(build/xinclude)
+include_directories(${METIS_XINCLUDE_DIR})
 include_directories(${GKLIB_PATH}/include)
 include_directories(${CMAKE_INSTALL_PREFIX}/include)
 
@@ -77,6 +70,6 @@ list(REMOVE_DUPLICATES METIS_LINK_DIRS)
 link_directories(${METIS_LINK_DIRS})
 
 # Recursively look for CMakeLists.txt in subdirs.
-add_subdirectory("build/xinclude")
+add_subdirectory("include")
 add_subdirectory("libmetis")
 add_subdirectory("programs")
