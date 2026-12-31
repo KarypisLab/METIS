@@ -66,8 +66,12 @@ foreach(prefix ${GKLIB_PATH} ${CMAKE_INSTALL_PREFIX})
     endif()
   endforeach()
 endforeach()
-list(REMOVE_DUPLICATES METIS_LINK_DIRS)
-link_directories(${METIS_LINK_DIRS})
+# The list is empty when none of the above directories exist (e.g., GKlib is
+# not installed yet); CMake 3.10 rejects REMOVE_DUPLICATES on an empty list.
+if(METIS_LINK_DIRS)
+  list(REMOVE_DUPLICATES METIS_LINK_DIRS)
+  link_directories(${METIS_LINK_DIRS})
+endif()
 
 # Recursively look for CMakeLists.txt in subdirs.
 add_subdirectory("include")
