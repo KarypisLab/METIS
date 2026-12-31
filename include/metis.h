@@ -105,12 +105,15 @@ typedef __int64 int64_t;
   #define SCIDX  SCNd64
   #define PRIDX  PRId64
 
+  /* long is 32 bits wide on 64-bit Windows, so strtol() and labs() cannot be
+     used there with a 64-bit idx_t. */
 #ifdef COMPILER_MSC
   #define strtoidx      _strtoi64
+  #define iabs          _abs64
 #else
   #define strtoidx      strtoll
+  #define iabs          llabs
 #endif
-  #define iabs          labs
 #else
   #error "Incorrect user-supplied value of IDXTYPEWIDTH"
 #endif
