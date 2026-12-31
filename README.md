@@ -59,9 +59,24 @@ directories, respectively.
                         ~/local/lib64. You can skip this if GKlib's installation prefix
                         is the same as that of METIS.
     i64=1             - Sets to 64 bits the width of the datatype that will store information
-                        about the vertices and their adjacency lists. 
+                        about the vertices and their adjacency lists [i64=0, i.e., 32 bits, by default].
     r64=1             - Sets to 64 bits the width of the datatype that will store information 
-                        about floating point numbers.
+                        about floating point numbers [r64=0, i.e., 32 bits, by default].
+
+### Building with CMake directly
+
+On systems without make (e.g., Windows), METIS can be configured by running CMake directly:
+
+```
+mkdir build
+cd build
+cmake .. -DGKLIB_PATH=<GKLIB_PREFIX> -DCMAKE_INSTALL_PREFIX=<PREFIX> -DIDX64=ON -DREAL64=ON
+cmake --build .
+```
+
+The `IDX64` and `REAL64` options are the equivalents of `i64=1` and `r64=1`; both are `OFF` by default. 
+CMake writes the selected widths into the `metis.h` that it generates in `build/xinclude` and installs.
+See `BUILD-Windows.txt` for the Visual Studio specifics.
 
 ### Advanced debugging related options:
 
