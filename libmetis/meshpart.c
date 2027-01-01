@@ -23,7 +23,9 @@ int METIS_PartMeshNodal(idx_t *ne, idx_t *nn, idx_t *eptr, idx_t *eind,
           idx_t *vwgt, idx_t *vsize, idx_t *nparts, real_t *tpwgts, 
           idx_t *options, idx_t *objval, idx_t *epart, idx_t *npart)
 {
-  int sigrval=0, renumber=0, ptype;
+  int sigrval=0;
+  volatile int renumber=0;  /* set after setjmp() and read after longjmp() */
+  int ptype;
   idx_t *xadj=NULL, *adjncy=NULL;
   idx_t ncon=1, pnumflag=0;
   int rstatus=METIS_OK;
@@ -92,7 +94,9 @@ int METIS_PartMeshDual(idx_t *ne, idx_t *nn, idx_t *eptr, idx_t *eind,
           real_t *tpwgts, idx_t *options, idx_t *objval, idx_t *epart, 
           idx_t *npart) 
 {
-  int sigrval=0, renumber=0, ptype;
+  int sigrval=0;
+  volatile int renumber=0;  /* set after setjmp() and read after longjmp() */
+  int ptype;
   idx_t i, j;
   idx_t *xadj=NULL, *adjncy=NULL, *nptr=NULL, *nind=NULL;
   idx_t ncon=1, pnumflag=0;

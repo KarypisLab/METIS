@@ -112,10 +112,13 @@ void ChangeMesh2FNumbering(idx_t n, idx_t *ptr, idx_t *ind, idx_t nvtxs,
   for (i=0; i<=n; i++)
     ptr[i]++;
 
-  for (i=0; i<xadj[nvtxs]; i++)
-    adjncy[i]++;
-  for (i=0; i<=nvtxs; i++)
-    xadj[i]++;
+  /* the graph is absent when the calling function failed to create it */
+  if (xadj != NULL && adjncy != NULL) {
+    for (i=0; i<xadj[nvtxs]; i++)
+      adjncy[i]++;
+    for (i=0; i<=nvtxs; i++)
+      xadj[i]++;
+  }
 }
 
 
