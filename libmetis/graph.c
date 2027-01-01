@@ -18,21 +18,64 @@ graph_t *SetupGraph(ctrl_t *ctrl, idx_t nvtxs, idx_t ncon, idx_t *xadj,
              idx_t *adjncy, idx_t *vwgt, idx_t *vsize, idx_t *adjwgt) 
 {
   idx_t i, j, k, sum;
+  idx_t *nxadj, *nadjncy, *nadjwgt=NULL;
+  int filtered;
   real_t *nvwgt;
   graph_t *graph;
 
   /* allocate the graph and fill in the fields */
   graph = CreateGraph();
 
+  /* Strip self-loops (e.g. a matrix diagonal): separator FM crashes on
+     them. Work on copies so the caller's arrays stay untouched. */
+  filtered = 0;
+  for (i=0; i<nvtxs; i++) {
+    for (j=xadj[i]; j<xadj[i+1]; j++) {
+      if (adjncy[j] == i) {
+        filtered = 1;
+        break;
+      }
+    }
+    if (filtered)
+      break;
+  }
+  if (filtered) {
+    nxadj   = imalloc(nvtxs+1, "SetupGraph: xadj");
+    nadjncy = imalloc(xadj[nvtxs], "SetupGraph: adjncy");
+
+    nxadj[0] = 0;
+    for (i=0, k=0; i<nvtxs; i++) {
+      for (j=xadj[i]; j<xadj[i+1]; j++) {
+        if (adjncy[j] != i)
+          nadjncy[k++] = adjncy[j];
+      }
+      nxadj[i+1] = k;
+    }
+
+    if (adjwgt && ctrl->objtype != METIS_OBJTYPE_VOL) {
+      nadjwgt = imalloc(k, "SetupGraph: adjwgt");
+      for (i=0, k=0; i<nvtxs; i++) {
+        for (j=xadj[i]; j<xadj[i+1]; j++) {
+          if (adjncy[j] != i)
+            nadjwgt[k++] = adjwgt[j];
+        }
+      }
+      adjwgt = nadjwgt;
+    }
+
+    xadj   = nxadj;
+    adjncy = nadjncy;
+  }
+
   graph->nvtxs  = nvtxs;
   graph->nedges = xadj[nvtxs];
   graph->ncon   = ncon;
 
   graph->xadj      = xadj;
-  graph->free_xadj = 0;
+  graph->free_xadj = filtered;
 
   graph->adjncy      = adjncy;
-  graph->free_adjncy = 0;
+  graph->free_adjncy = filtered;
 
   graph->droppedewgt = 0;
 
@@ -74,7 +117,7 @@ graph_t *SetupGraph(ctrl_t *ctrl, idx_t nvtxs, idx_t ncon, idx_t *xadj,
     /* setup the edge weights */
     if (adjwgt) {
       graph->adjwgt      = adjwgt;
-      graph->free_adjwgt = 0;
+      graph->free_adjwgt = (nadjwgt != NULL);
     }
     else {
       adjwgt = graph->adjwgt = ismalloc(graph->nedges, 1, "SetupGraph: adjwgt");

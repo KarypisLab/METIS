@@ -210,7 +210,7 @@ graph_t *PruneGraph(ctrl_t *ctrl, idx_t nvtxs, idx_t *xadj, idx_t *adjncy,
         
         for (j=xadj[i]; j<xadj[i+1]; j++) {
           k = perm[adjncy[j]];
-          if (k < pnvtxs) 
+          if (k < pnvtxs && adjncy[j] != i) /* drop self-loops too */
             padjncy[pnedges++] = k;
         }
         pxadj[++l] = pnedges;
