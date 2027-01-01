@@ -10,6 +10,7 @@ debug      = not-set
 gprof      = not-set
 valgrind   = not-set
 openmp     = not-set
+native     = not-set
 shared     = not-set
 cc         = not-set
 prefix     = $(HOME)/local
@@ -72,6 +73,9 @@ ifneq ($(valgrind), not-set)
 endif
 ifneq ($(openmp), not-set)
     CONFIG_FLAGS += -DOPENMP=$(openmp)
+endif
+ifneq ($(native), not-set)
+    CONFIG_FLAGS += -DNATIVE=$(native)
 endif
 ifneq ($(shared), not-set)
     CONFIG_FLAGS += -DSHARED=1

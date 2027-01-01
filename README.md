@@ -62,6 +62,10 @@ directories, respectively.
                         about the vertices and their adjacency lists [i64=0, i.e., 32 bits, by default].
     r64=1             - Sets to 64 bits the width of the datatype that will store information 
                         about floating point numbers [r64=0, i.e., 32 bits, by default].
+    native=1          - Compile with -march=native (GCC only), which lets the compiler use
+                        every instruction of the CPU that builds the library. The binaries
+                        may then fail with an illegal-instruction error on a different CPU
+                        [off by default].
 
 ### Building with CMake directly
 
