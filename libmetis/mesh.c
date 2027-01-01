@@ -162,7 +162,7 @@ SIGTHROW:
 void CreateGraphDual(idx_t ne, idx_t nn, idx_t *eptr, idx_t *eind, idx_t ncommon, 
           idx_t **r_xadj, idx_t **r_adjncy)
 {
-  idx_t i, j, nnbrs;
+  idx_t i, j, nnbrs, nedges;
   idx_t *nptr, *nind;
   idx_t *xadj, *adjncy;
   idx_t *marker, *nbrs;
@@ -201,16 +201,26 @@ void CreateGraphDual(idx_t ne, idx_t nn, idx_t *eptr, idx_t *eind, idx_t ncommon
   marker = ismalloc(ne, 0, "CreateGraphDual: marker");
   nbrs   = imalloc(ne, "CreateGraphDual: nbrs");
 
-  for (i=0; i<ne; i++) {
+  for (nedges=0, i=0; i<ne; i++) {
     xadj[i] = FindCommonElements(i, eptr[i+1]-eptr[i], eind+eptr[i], nptr, 
                   nind, eptr, ncommon, marker, nbrs);
+
+    /* The number of adjacency entries must fit in idx_t, as xadj stores
+       offsets into adjncy. xadj[ne] is still 0 at this point, and the
+       calling function frees xadj. */
+    if (xadj[i] > IDX_MAX-nedges)
+      gk_errexit(SIGERR, "***The dual graph has more than %"PRIDX" adjacency "
+          "entries, which is the largest number that idx_t can store.\n",
+          (idx_t)IDX_MAX);
+    nedges += xadj[i];
   }
   MAKECSR(i, ne, xadj);
 
   /* Allocate memory for adjncy, since you now know its size.
      These are done using standard malloc as they are returned
      to the calling function */
-  if ((adjncy = (idx_t *)malloc(xadj[ne]*sizeof(idx_t))) == NULL) {
+  if ((size_t)xadj[ne] > SIZE_MAX/sizeof(idx_t) ||
+      (adjncy = (idx_t *)malloc(xadj[ne]*sizeof(idx_t))) == NULL) {
     free(xadj);
     *r_xadj = NULL;
     gk_errexit(SIGMEM, "***Failed to allocate memory for adjncy.\n");
@@ -277,7 +287,7 @@ idx_t FindCommonElements(idx_t qid, idx_t elen, idx_t *eind, idx_t *nptr,
 void CreateGraphNodal(idx_t ne, idx_t nn, idx_t *eptr, idx_t *eind, 
           idx_t **r_xadj, idx_t **r_adjncy)
 {
-  idx_t i, j, nnbrs;
+  idx_t i, j, nnbrs, nedges;
   idx_t *nptr, *nind;
   idx_t *xadj, *adjncy;
   idx_t *marker, *nbrs;
@@ -312,16 +322,26 @@ void CreateGraphNodal(idx_t ne, idx_t nn, idx_t *eptr, idx_t *eind,
   marker = ismalloc(nn, 0, "CreateGraphNodal: marker");
   nbrs   = imalloc(nn, "CreateGraphNodal: nbrs");
 
-  for (i=0; i<nn; i++) {
+  for (nedges=0, i=0; i<nn; i++) {
     xadj[i] = FindCommonNodes(i, nptr[i+1]-nptr[i], nind+nptr[i], eptr, 
                   eind, marker, nbrs);
+
+    /* The number of adjacency entries must fit in idx_t, as xadj stores
+       offsets into adjncy. xadj[nn] is still 0 at this point, and the
+       calling function frees xadj. */
+    if (xadj[i] > IDX_MAX-nedges)
+      gk_errexit(SIGERR, "***The nodal graph has more than %"PRIDX" adjacency "
+          "entries, which is the largest number that idx_t can store.\n",
+          (idx_t)IDX_MAX);
+    nedges += xadj[i];
   }
   MAKECSR(i, nn, xadj);
 
   /* Allocate memory for adjncy, since you now know its size.
      These are done using standard malloc as they are returned
      to the calling function */
-  if ((adjncy = (idx_t *)malloc(xadj[nn]*sizeof(idx_t))) == NULL) {
+  if ((size_t)xadj[nn] > SIZE_MAX/sizeof(idx_t) ||
+      (adjncy = (idx_t *)malloc(xadj[nn]*sizeof(idx_t))) == NULL) {
     free(xadj);
     *r_xadj = NULL;
     gk_errexit(SIGMEM, "***Failed to allocate memory for adjncy.\n");
