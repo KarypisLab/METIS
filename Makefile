@@ -78,7 +78,7 @@ ifneq ($(native), not-set)
     CONFIG_FLAGS += -DNATIVE=$(native)
 endif
 ifneq ($(shared), not-set)
-    CONFIG_FLAGS += -DSHARED=1
+    CONFIG_FLAGS += -DSHARED=$(shared)
 endif
 ifneq ($(cc), not-set)
     CONFIG_FLAGS += -DCMAKE_C_COMPILER=$(cc)
