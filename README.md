@@ -49,6 +49,15 @@ will configure METIS to be built as a shared library using GCC and then install 
 
 directories, respectively.
 
+To print every option that `make config` accepts, run
+
+```
+make config help
+```
+
+This command only prints the list; it does not configure the build and it leaves an existing
+build directory untouched. `make help` prints the same list.
+
 ### Common configuration options are:
 
     cc=[compiler]     - The C compiler to use [default is determined by CMake]
@@ -62,6 +71,7 @@ directories, respectively.
                         about the vertices and their adjacency lists [i64=0, i.e., 32 bits, by default].
     r64=1             - Sets to 64 bits the width of the datatype that will store information 
                         about floating point numbers [r64=0, i.e., 32 bits, by default].
+    openmp=1          - Build with OpenMP support [off by default]
     native=1          - Compile with -march=native (GCC only), which lets the compiler use
                         every instruction of the CPU that builds the library. The binaries
                         may then fail with an illegal-instruction error on a different CPU
@@ -90,8 +100,14 @@ See `BUILD-Windows.txt` for the Visual Studio specifics.
     debug=1         - Enable debugging support [off by default]
     assert=1        - Enable asserts [off by default]
     assert2=1       - Enable very expensive asserts [off by default]
+    gprof=1         - Compile with -pg in place of -O3, for profiling with gprof [off by default]
+    valgrind=1      - Compile for a generic x86-64 CPU (GCC only), so that the binaries
+                      run under valgrind [off by default]
 
 ### Other make commands
+
+    make help
+         Prints the options that 'make config' accepts.
 
     make uninstall
          Removes all files installed by 'make install'.

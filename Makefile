@@ -92,9 +92,62 @@ mkdir -p $(BUILDDIR)
 cd $(BUILDDIR) && cmake "$(CURDIR)" $(CONFIG_FLAGS)
 endef
 
+# "make help" prints the options that "make config" accepts. "make config help"
+# prints the same text and configures nothing: when help is one of the goals,
+# every other goal on the command line gets an empty recipe.
+ifneq ($(filter help,$(MAKECMDGOALS)),)
+
+OTHERGOALS = $(filter-out help,$(MAKECMDGOALS))
+ifneq ($(OTHERGOALS),)
+$(OTHERGOALS):
+	@:
+endif
+
+help:
+	@echo "Usage: make config [option=value ...]"
+	@echo ""
+	@echo "Configures the METIS build under build/ and deletes any earlier"
+	@echo "configuration. Run 'make' and 'make install' after it."
+	@echo ""
+	@echo "Build options:"
+	@echo "  cc=[compiler]      The C compiler to use [default: chosen by CMake]"
+	@echo "  prefix=[PATH]      The installation prefix [default: ~/local]"
+	@echo "  gklib_path=[PATH]  The prefix where GKlib is installed, e.g., ~/local"
+	@echo "                     and not ~/local/lib [default: ~/local]"
+	@echo "  shared=1           Build a shared library instead of a static one"
+	@echo "                     [default: static library]"
+	@echo "  i64=1              Use 64-bit integers for idx_t"
+	@echo "                     [default: i64=0, i.e., 32 bits]"
+	@echo "  r64=1              Use 64-bit floating-point numbers for real_t"
+	@echo "                     [default: r64=0, i.e., 32 bits]"
+	@echo "  openmp=1           Build with OpenMP support [default: off]"
+	@echo "  native=1           Compile with -march=native (GCC only). The binaries"
+	@echo "                     may fail with an illegal-instruction error on a CPU"
+	@echo "                     other than the one that built them [default: off]"
+	@echo "  lto=1              Enable link-time optimization [default: off]"
+	@echo ""
+	@echo "Debugging options [default: all off]:"
+	@echo "  gdb=1              Compile with -g and -Werror, and without -O3"
+	@echo "  debug=1            Compile with -Og in place of -O3, and with -DDEBUG"
+	@echo "  assert=1           Enable the assertions"
+	@echo "  assert2=1          Enable the additional, very expensive assertions"
+	@echo "  werror=1           Treat compiler warnings as errors"
+	@echo "  gprof=1            Compile with -pg in place of -O3, for gprof"
+	@echo "  valgrind=1         Compile for a generic x86-64 CPU (GCC only), so that"
+	@echo "                     the binaries run under valgrind"
+	@echo ""
+	@echo "Example:"
+	@echo "  make config cc=gcc prefix=~/local i64=1 shared=1"
+	@echo ""
+	@echo "Other commands: make, make install, make uninstall, make clean,"
+	@echo "make distclean."
+
+else
+
 all clean install:
 	@if [ ! -f $(BUILDDIR)/Makefile ]; then \
-		more BUILD.txt; \
+		echo "The build is not configured. Run 'make config' first;"; \
+		echo "'make config help' prints the options that it accepts."; \
 	else \
 	  	make -C $(BUILDDIR) $@ $(MAKEFLAGS); \
 	fi
@@ -114,4 +167,6 @@ remake:
 dist:
 	utils/mkdist.sh $(PKGNAME)
 
-.PHONY: config distclean all clean install uninstall remake dist
+endif
+
+.PHONY: config distclean all clean install uninstall remake dist help
