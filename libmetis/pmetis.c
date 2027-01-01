@@ -93,7 +93,12 @@ int METIS_PartGraphRecursive(idx_t *nvtxs, idx_t *ncon, idx_t *xadj,
           idx_t *nparts, real_t *tpwgts, real_t *ubvec, idx_t *options, 
           idx_t *objval, idx_t *part)
 {
-  int sigrval=0, renumber=0;
+  int sigrval=0;
+  /* renumber is assigned after gk_sigcatch(), i.e., setjmp(), and is read at
+     SIGTHROW after an error calls longjmp(). The value of a non-volatile local
+     that changed in between is indeterminate after longjmp() (C99 7.13.2.1);
+     an optimized build then skips the conversion back to 1-based numbering. */
+  volatile int renumber=0;
   graph_t *graph;
   ctrl_t *ctrl;
 

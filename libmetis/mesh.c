@@ -45,7 +45,11 @@ int METIS_MeshToDual(idx_t *ne, idx_t *nn, idx_t *eptr, idx_t *eind,
           idx_t *ncommon, idx_t *numflag,  idx_t **r_xadj, idx_t **r_adjncy)
 {
   int sigrval=0;
-  volatile int renumber=0;  /* set after setjmp() and read after longjmp() */
+  /* renumber is assigned after gk_sigcatch(), i.e., setjmp(), and is read at
+     SIGTHROW after an error calls longjmp(). The value of a non-volatile local
+     that changed in between is indeterminate after longjmp() (C99 7.13.2.1);
+     an optimized build then skips the conversion back to 1-based numbering. */
+  volatile int renumber=0;
 
   /* set up malloc cleaning code and signal catchers */
   if (!gk_malloc_init()) 
@@ -116,7 +120,11 @@ int METIS_MeshToNodal(idx_t *ne, idx_t *nn, idx_t *eptr, idx_t *eind,
           idx_t *numflag,  idx_t **r_xadj, idx_t **r_adjncy)
 {
   int sigrval=0;
-  volatile int renumber=0;  /* set after setjmp() and read after longjmp() */
+  /* renumber is assigned after gk_sigcatch(), i.e., setjmp(), and is read at
+     SIGTHROW after an error calls longjmp(). The value of a non-volatile local
+     that changed in between is indeterminate after longjmp() (C99 7.13.2.1);
+     an optimized build then skips the conversion back to 1-based numbering. */
+  volatile int renumber=0;
 
   /* set up malloc cleaning code and signal catchers */
   if (!gk_malloc_init()) 

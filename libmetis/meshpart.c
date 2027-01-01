@@ -24,7 +24,11 @@ int METIS_PartMeshNodal(idx_t *ne, idx_t *nn, idx_t *eptr, idx_t *eind,
           idx_t *options, idx_t *objval, idx_t *epart, idx_t *npart)
 {
   int sigrval=0;
-  volatile int renumber=0;  /* set after setjmp() and read after longjmp() */
+  /* renumber is assigned after gk_sigcatch(), i.e., setjmp(), and is read at
+     SIGTHROW after an error calls longjmp(). The value of a non-volatile local
+     that changed in between is indeterminate after longjmp() (C99 7.13.2.1);
+     an optimized build then skips the conversion back to 1-based numbering. */
+  volatile int renumber=0;
   int ptype;
   idx_t *xadj=NULL, *adjncy=NULL;
   idx_t ncon=1, pnumflag=0;
@@ -95,7 +99,11 @@ int METIS_PartMeshDual(idx_t *ne, idx_t *nn, idx_t *eptr, idx_t *eind,
           idx_t *npart) 
 {
   int sigrval=0;
-  volatile int renumber=0;  /* set after setjmp() and read after longjmp() */
+  /* renumber is assigned after gk_sigcatch(), i.e., setjmp(), and is read at
+     SIGTHROW after an error calls longjmp(). The value of a non-volatile local
+     that changed in between is indeterminate after longjmp() (C99 7.13.2.1);
+     an optimized build then skips the conversion back to 1-based numbering. */
+  volatile int renumber=0;
   int ptype;
   idx_t i, j;
   idx_t *xadj=NULL, *adjncy=NULL, *nptr=NULL, *nind=NULL;

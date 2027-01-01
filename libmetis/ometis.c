@@ -43,7 +43,12 @@
 int METIS_NodeND(idx_t *nvtxs, idx_t *xadj, idx_t *adjncy, idx_t *vwgt,
           idx_t *options, idx_t *perm, idx_t *iperm) 
 {
-  int sigrval=0, renumber=0;
+  int sigrval=0;
+  /* renumber is assigned after gk_sigcatch(), i.e., setjmp(), and is read at
+     SIGTHROW after an error calls longjmp(). The value of a non-volatile local
+     that changed in between is indeterminate after longjmp() (C99 7.13.2.1);
+     an optimized build then skips the conversion back to 1-based numbering. */
+  volatile int renumber=0;
   idx_t i, ii, j, l, nnvtxs=0;
   graph_t *graph=NULL;
   ctrl_t *ctrl;
