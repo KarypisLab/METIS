@@ -120,6 +120,17 @@ ctrl_t *SetupCtrl(moptype_et optype, idx_t *options, idx_t ncon, idx_t nparts,
   for (i=0; i<ctrl->ncon; i++)
     ctrl->ubfactors[i] += 0.0000499;
 
+  /* Cap below the trivial one-part ratio (2 / nparts) so an empty part
+     is never within tolerance (#29). */
+  if (ctrl->optype == METIS_OP_PMETIS) {
+    for (i=0; i<ctrl->ncon; i++)
+      ctrl->ubfactors[i] = gk_min(ctrl->ubfactors[i], 1.99);
+  }
+  else if (ctrl->optype == METIS_OP_KMETIS && ctrl->nparts > 1) {
+    for (i=0; i<ctrl->ncon; i++)
+      ctrl->ubfactors[i] = gk_min(ctrl->ubfactors[i], 0.995*(real_t)ctrl->nparts);
+  }
+
   /* Allocate memory for balance multipliers. 
      Note that for PMETIS/OMETIS routines the memory allocated is more 
      than required as balance multipliers for 2 parts is sufficient. */
