@@ -239,7 +239,7 @@ void GPReportResults(params_t *params, graph_t *graph, idx_t *part, idx_t objval
   printf("\nMemory Information ----------------------------------------------------------\n");
   printf("  Max memory used:\t\t %7.3"PRREAL" MB\n", (real_t)(params->maxmemory/(1024.0*1024.0)));
 
-#ifndef MACOS
+#if !defined(MACOS) && !defined(_WIN32)  /* Windows has no getrusage() */
   {
     struct rusage usage;
     getrusage(RUSAGE_SELF, &usage);

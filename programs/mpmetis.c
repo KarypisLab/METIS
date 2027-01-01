@@ -188,7 +188,7 @@ void MPReportResults(params_t *params, mesh_t *mesh, idx_t *epart, idx_t *npart,
   printf("\nMemory Information ----------------------------------------------------------\n");
   printf("  Max memory used:\t\t %7.3"PRREAL" MB\n", (real_t)(params->maxmemory/(1024.0*1024.0)));
 
-#ifndef MACOS
+#if !defined(MACOS) && !defined(_WIN32)  /* Windows has no getrusage() */
   {
     struct rusage usage;
     getrusage(RUSAGE_SELF, &usage);

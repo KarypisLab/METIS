@@ -426,15 +426,38 @@ void ReadPOVector(graph_t *graph, char *filename, idx_t *vector)
 
 
 /*************************************************************************/
+/*! This function returns the name of an output file: fname followed by
+    suffix and, when nparts is not negative, by nparts. The name is
+    allocated on the heap, sized to fit, and the caller frees it. A local
+    array of MAXLINE characters must not be used for it, because MAXLINE
+    (1.28 MB) exceeds the 1 MB default stack of a Windows program. */
+/*************************************************************************/
+char *OutputFileName(char *fname, char *suffix, idx_t nparts)
+{
+  char *filename;
+
+  /* 32 characters hold any 64-bit idx_t and the terminating null */
+  filename = gk_cmalloc(strlen(fname)+strlen(suffix)+32, "OutputFileName: filename");
+
+  if (nparts < 0)
+    sprintf(filename, "%s%s", fname, suffix);
+  else
+    sprintf(filename, "%s%s%"PRIDX, fname, suffix, nparts);
+
+  return filename;
+}
+
+
+/*************************************************************************/
 /*! This function writes out the partition vector */
 /*************************************************************************/
 void WritePartition(char *fname, idx_t *part, idx_t n, idx_t nparts)
 {
   FILE *fpout;
   idx_t i;
-  char filename[MAXLINE];
+  char *filename;
 
-  sprintf(filename, "%s.part.%"PRIDX, fname, nparts);
+  filename = OutputFileName(fname, ".part.", nparts);
 
   fpout = gk_fopen(filename, "w", __func__);
 
@@ -442,6 +465,8 @@ void WritePartition(char *fname, idx_t *part, idx_t n, idx_t nparts)
     fprintf(fpout,"%" PRIDX "\n", part[i]);
 
   gk_fclose(fpout);
+
+  gk_free((void **)&filename, LTERM);
 }
 
 
@@ -453,9 +478,9 @@ void WriteMeshPartition(char *fname, idx_t nparts, idx_t ne, idx_t *epart,
 {
   FILE *fpout;
   idx_t i;
-  char filename[256];
+  char *filename;
 
-  sprintf(filename,"%s.epart.%"PRIDX,fname, nparts);
+  filename = OutputFileName(fname, ".epart.", nparts);
 
   fpout = gk_fopen(filename, "w", __func__);
 
@@ -464,8 +489,10 @@ void WriteMeshPartition(char *fname, idx_t nparts, idx_t ne, idx_t *epart,
 
   gk_fclose(fpout);
 
+  gk_free((void **)&filename, LTERM);
 
-  sprintf(filename,"%s.npart.%"PRIDX,fname, nparts);
+
+  filename = OutputFileName(fname, ".npart.", nparts);
 
   fpout = gk_fopen(filename, "w", __func__);
 
@@ -474,6 +501,7 @@ void WriteMeshPartition(char *fname, idx_t nparts, idx_t ne, idx_t *epart,
 
   gk_fclose(fpout);
 
+  gk_free((void **)&filename, LTERM);
 }
 
 
@@ -484,9 +512,9 @@ void WritePermutation(char *fname, idx_t *iperm, idx_t n)
 {
   FILE *fpout;
   idx_t i;
-  char filename[MAXLINE];
+  char *filename;
 
-  sprintf(filename, "%s.iperm", fname);
+  filename = OutputFileName(fname, ".iperm", -1);
 
   fpout = gk_fopen(filename, "w", __func__);
 
@@ -494,6 +522,8 @@ void WritePermutation(char *fname, idx_t *iperm, idx_t n)
     fprintf(fpout, "%" PRIDX "\n", iperm[i]);
 
   gk_fclose(fpout);
+
+  gk_free((void **)&filename, LTERM);
 }
 
 
