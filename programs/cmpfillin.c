@@ -46,12 +46,21 @@ int main(int argc, char *argv[])
 
 
   /* Read the external iperm vector */
-  perm  = imalloc(graph->nvtxs, "main: perm");
+  perm  = ismalloc(graph->nvtxs, -1, "main: perm");
   iperm = imalloc(graph->nvtxs, "main: iperm");
   ReadPOVector(graph, argv[2], iperm);
 
-  for (i=0; i<graph->nvtxs; i++)
+  /* The loop writes at the position that each value of the file names, so
+     the file must hold every vertex number of [0, nvtxs) exactly once. perm
+     starts at -1 so that a repeated value is detected. A file numbered from
+     1, or one written for another graph, fails this test. */
+  for (i=0; i<graph->nvtxs; i++) {
+    if (iperm[i] < 0 || iperm[i] >= graph->nvtxs || perm[iperm[i]] != -1)
+      errexit("Line %"PRIDX" of %s holds %"PRIDX", which is outside [0, %"PRIDX") "
+              "or repeated. The file is not a permutation of the vertices.\n",
+              i+1, argv[2], iperm[i], graph->nvtxs);
     perm[iperm[i]] = i;
+  }
 
   printf("**********************************************************************\n");
   printf("%s", METISTITLE);
