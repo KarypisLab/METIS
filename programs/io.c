@@ -72,8 +72,20 @@ graph_t *ReadGraph(params_t *params)
       "Make sure that the fmt parameter is set to either 10 or 11.\n"
       "------------------------------------------------------------------------------\n", ncon);
 
+  if (ncon < 0)
+    errexit("The supplied ncon:%"PRIDX" must be non-negative.\n", ncon);
+
+  /* reject headers whose array sizes do not fit in idx_t */
+  if (graph->nedges > IDX_MAX/2)
+    errexit("The supplied nedges:%"PRIDX" is too large; twice its value "
+            "must fit in idx_t.\n", graph->nedges);
+
   graph->nedges *=2;
   ncon = graph->ncon = (ncon == 0 ? 1 : ncon);
+
+  if (graph->nvtxs == IDX_MAX || graph->nvtxs > IDX_MAX/ncon)
+    errexit("The supplied nvtxs:%"PRIDX" and ncon:%"PRIDX" are too large; "
+            "their product must fit in idx_t.\n", graph->nvtxs, ncon);
 
   xadj   = graph->xadj   = ismalloc(graph->nvtxs+1, 0, "ReadGraph: xadj");
   adjncy = graph->adjncy = imalloc(graph->nedges, "ReadGraph: adjncy");
@@ -214,6 +226,16 @@ mesh_t *ReadMesh(params_t *params)
   if (mesh->ne > nlines)
     errexit("The file has %zu lines which smaller than the number of "
             "elements of %"PRIDX" specified in the header line.\n", nlines, mesh->ne);
+
+  if (mesh->ncon < 0)
+    errexit("The supplied number of element weights:%"PRIDX" must be "
+            "non-negative.\n", mesh->ncon);
+
+  /* reject headers whose array sizes do not fit in idx_t */
+  if (mesh->ne == IDX_MAX || (mesh->ncon > 0 && mesh->ne > IDX_MAX/mesh->ncon))
+    errexit("The supplied number of elements:%"PRIDX" and element weights:%"PRIDX
+            " are too large; their product must fit in idx_t.\n",
+            mesh->ne, mesh->ncon);
 
   ncon = mesh->ncon;
   eptr = mesh->eptr = ismalloc(mesh->ne+1, 0, "ReadMesh: eptr");
