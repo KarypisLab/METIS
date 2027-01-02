@@ -1,0 +1,166 @@
+%
+% GEORGE.STY
+%
+% This file contains environment definitions that suite my taste
+%
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%5
+% Table rules (taken from Bioinformatics)
+
+\def\bline#1{\noalign{\ifnum0=`}\fi\hrule \@height #1 \futurelet \@tempa\@xhline}
+\def\toprule{\noalign{\ifnum0=`}\fi\hrule \@height 0.50pt \hrule \@height 4pt \@width 0pt \futurelet \@tempa\@xhline}
+\def\midrule{\noalign{\ifnum0=`}\fi\hrule \@height 3.75pt \@width 0pt \hrule \@height 0.5pt \hrule \@height 3.25pt \@width 0pt \futurelet \@tempa\@xhline}
+\def\botrule{\noalign{\ifnum0=`}\fi\hrule \@height 3.75pt \@width 0pt \hrule \@height 0.5pt \futurelet \@tempa\@xhline}
+\def\hrulefill{\leavevmode\leaders\hrule height .5pt\hfill\kern\z@}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%5
+% Some additional list environments: 
+%     alphalist, romanlist
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%5
+\newenvironment{alphalist}%
+{%
+  \def\labelenumi{\alph{enumi}.}
+  \def\theenumi{\alph{enumi}}
+  \begin{enumerate}
+}%
+{%
+  \end{enumerate}
+  \def\labelenumi{\arabic{enumi}.}
+  \def\theenumi{\arabic{enumi}}
+}%
+
+\newenvironment{romanlist}%
+{%
+  \def\labelenumi{(\roman{enumi})}
+  \def\theenumi{\roman{enumi}}
+  \begin{enumerate}
+}%
+{%
+  \end{enumerate}
+  \def\labelenumi{\arabic{enumi}.}
+  \def\theenumi{\arabic{enumi}}
+}%
+
+
+
+%
+% The second is a two column substitude
+%
+% USAGE:
+%   \mytwocols{column 1}{column 2}
+%
+
+\newcommand{\mytwocols}[2]{%
+\begin{minipage}[t]{0.48\textwidth}
+{#1}
+\end{minipage}
+\ \hspace{0.001\textwidth} \
+\begin{minipage}[t]{0.48\textwidth}
+{#2}
+\end{minipage}%
+}
+
+\newcommand{\etc}{\mbox{etc}\xspace}
+\newcommand{\eg}{\mbox{e.g}\xspace}
+\newcommand{\ie}{\mbox{i.e}\xspace}
+\newcommand{\cf}{\mbox{cf}\xspace}
+\newcommand{\etal}{\mbox{et al}\xspace}
+
+
+\newcommand{\be}{\bf\em}
+
+\newcommand{\secref}[1]{Section~\ref{#1}}
+\newcommand{\eqnref}[1]{Equation~\ref{#1}}
+\newcommand{\prgref}[1]{Program~\ref{#1}}
+\newcommand{\algref}[1]{Algorithm~\ref{#1}}
+\newcommand{\tblref}[1]{Table~\ref{#1}}
+\newcommand{\figref}[1]{Figure~\ref{#1}}
+\newcommand{\appref}[1]{Appendix~\ref{#1}}
+\newcommand{\lemmaref}[1]{Lemma~\ref{#1}}
+\newcommand{\defref}[1]{Definition~\ref{#1}}
+\newcommand{\asmref}[1]{Assumption~\ref{#1}}
+\newcommand{\theoremref}[1]{Theorem~\ref{#1}}
+
+
+%
+% Special symbols
+%
+\def\@begintheorem#1#2{\trivlist \item[\hskip \labelsep{\sf\bf #1\ #2}]\it}
+\def\@opargbegintheorem#1#2#3{\trivlist \item[\hskip \labelsep{\sf\bf #1\ #2\ (#3)}]\it}
+
+
+%\newcommand{\qed}{\par\vbox{\flushright\rule{1ex}{1ex}}}
+%\newcommand{\proof}{{\noindent \sf \bf Proof}}
+%\def\qed{\par\vbox{\flushright\rule{1ex}{1ex}}}
+%\def\proof.{{\noindent \sf \bf Proof.}}
+
+\newtheorem{definition}{Definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{assumption}{Assumption}
+\newtheorem{conjecture}{Conjecture}
+
+
+%
+% Table/Figure Notes 
+%
+\newenvironment{floatnotes}%
+{\begin{minipage}{\linewidth}}%
+{\end{minipage}}
+\newcommand{\halfhrule}{\hrulefill \ \hfill\ \\}
+
+
+%
+% Boxed paragraphs
+%
+\newenvironment{boxedpar}%
+{\begin{Sbox}\begin{minipage}{.95\linewidth}}%
+{\end{minipage}\end{Sbox}\noindent\doublebox{\TheSbox}}
+
+\newenvironment{ovalboxedpar}%
+{\begin{Sbox}\begin{minipage}}%
+{\end{minipage}\end{Sbox}\noindent\Ovalbox{\TheSbox}}
+
+%
+% Times and dates
+%
+\newcounter{hours}
+\newcounter{minutes}
+\newcommand{\printtime}{\setcounter{hours}{\time/60}%
+  \setcounter{minutes}{\time-\value{hours}*60}%
+  \ifthenelse{\value{hours}>12}% 
+    {\setcounter{hours}{\value{hours}-12}%
+     \thehours:\ifthenelse{\value{minutes}<10}{0}{}\theminutes pm}%
+    {\thehours:\ifthenelse{\value{minutes}<10}{0}{}\theminutes am}%
+  }
+
+\def\datetime{\today \space at \printtime}
+
+
+%
+% Stand out notes
+%
+%\def\note{\list{}{\rightmargin\leftmargin \labelwidth=2pc}\item[{\sf\bf Note}]}
+%\let\endnote=\endlist
+
+
+%*************************************************************************
+% Example Environment
+%*************************************************************************
+\newenvironment{example}[1]{%
+\list{}{%
+\topsep 14pt 
+\leftmargin 2pc
+\rightmargin 0pt
+\listparindent 2pc
+\parsep 0pt}
+\item[] {{\normalsize\sffamily\bfseries Example}{\normalsize\sffamily\mdseries \hspace{10pt} #1}\\}
+{%
+\nobreak
+\hfill\mbox{\vrule height 5pt width 5pt}
+\endlist
+}}
+

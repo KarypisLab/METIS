@@ -1,0 +1,2889 @@
+\documentclass[]{article}
+\usepackage{myart2e}
+\usepackage{graphics}
+\usepackage{epsfig}
+\usepackage[body={6.50in,9.00in},letterpaper,ignoreall,centering,headsep=1em,footskip=2.5em,marginparsep=.05in,marginparwidth=.8in]{geometry}
+\usepackage{hyperref}
+
+%{{{1
+\setstretch{1.1}
+
+\def\metis{{\sf\scshape {M}\kern-.1em{e}\kern-.25em{T}\kern-.25em{i}\kern-.05em{S}}\xspace}
+\def\metislib{{\sf{\scshape {M}\kern-.1em{e}\kern-.25em{T}\kern-.25em{i}\kern-.05em{S}}lib}\xspace}
+
+\def\metis{{\scshape Metis}\xspace}
+\def\metislib{{\sf{\scshape {M}\kern-.1em{e}\kern-.25em{T}\kern-.25em{i}\kern-.05em{S}}lib}\xspace}
+
+\def\gpmetis{{\tt gpmetis}\xspace}
+\def\ndmetis{{\tt ndmetis}\xspace}
+\def\mpmetis{{\tt mpmetis}\xspace}
+\def\m2gmetis{{\tt m2gmetis}\xspace}
+\def\graphchk{{\tt graphchk}\xspace}
+
+\def\idxt{{\tt idx\_t}\xspace}
+\def\realt{{\tt real\_t}\xspace}
+\def\option#1{{\tt #1}\xspace}
+
+\def\pmetis{{\tt pmetis}\xspace}
+\def\kmetis{{\tt kmetis}\xspace}
+\def\oemetis{{\tt oemetis}\xspace}
+\def\onmetis{{\tt onmetis}\xspace}
+\def\partdmesh{{\tt partdmesh}\xspace}
+\def\partnmesh{{\tt partnmesh}\xspace}
+\def\meshtodual{{\tt mesh2dual}\xspace}
+\def\meshtonodal{{\tt mesh2nodal}\xspace}
+
+\def\checkmark{\ding{53}}
+\def\checkmarkno{\ding{54}}
+
+\renewcommand{\topfraction}{.95}
+\renewcommand{\bottomfraction}{.95}
+
+\def\mapi#1{{\tt METIS\_#1}\xspace}
+
+%}}}1
+
+\hypersetup{
+pdftitle={METIS 5.1.x Manual}, % title
+pdfauthor={George Karypis},    % author
+bookmarks=true,                % show bookmarks bar?
+colorlinks=true,               % false: boxed links; true: colored links
+linkcolor=blue,                % color of internal links (change box color with linkbordercolor)
+citecolor=blue,                % color of links to bibliography
+filecolor=magenta,             % color of file links
+urlcolor=red                   % color of % external links
+}
+
+% hyperref writes the section titles into the PDF bookmarks as plain text. It
+% cannot expand \tt and \sf as myart2e.sty defines them, and pdflatex stops.
+\pdfstringdefDisableCommands{%
+\let\tt\relax
+\let\sf\relax
+\def\hspace#1{}%
+\def\metis{METIS}%
+}
+
+
+\title{{\Huge \metis}\thanks{%
+\metis is copyrighted by the regents of the University of Minnesota.
+Related papers are available via WWW at URL: {\bf\sf http://www.cs.umn.edu/\~{}karypis}
+}\\%
+ {\LARGE A Software Package for Partitioning Unstructured Graphs, Partitioning Meshes, and Computing
+   Fill-Reducing Orderings of Sparse Matrices}\\
+ {\Large Version 5.1.0}}
+\author{George Karypis}
+\email{karypis@cs.umn.edu}
+\address{Department of Computer Science \& Engineering\\University of
+Minnesota\\ Minneapolis, MN 55455}
+\date\today
+
+\titlefoot{
+\begin{quote}
+\small
+  Metis [MEE tis]: {\em `Metis' is the Greek word for wisdom. Metis was a titaness in Greek 
+  mythology. She was the consort of Zeus and the mother of Athena. 
+  She presided over all wisdom and knowledge.}
+\end{quote}
+}
+
+
+% lets TeX break a line before a long \tt name instead of overfilling the line
+\setlength{\emergencystretch}{3em}
+
+\begin{document}
+\maketitle
+%\vspace{1in}
+%\centerline{\huge DRAFT}
+\clearpage
+
+\tableofcontents
+\clearpage
+
+
+
+%*************************************************************************
+\section{Introduction}
+%*************************************************************************
+%{{{1
+
+Algorithms that find a good partitioning of highly unstructured graphs 
+are critical for developing efficient solutions for a wide range of problems 
+in many application areas on both serial and parallel computers.
+For example, large-scale numerical simulations on parallel computers, such as
+those based on finite element methods, require the distribution of the finite 
+element mesh to the processors. This distribution must be done so that the 
+number of elements assigned to each processor is the same, and the number of 
+adjacent elements assigned to different processors is minimized. 
+The goal of the first condition is to balance the computations among the 
+processors. The goal of the second condition is to minimize the communication 
+resulting from the placement of adjacent elements to different processors. 
+Graph partitioning can be used to successfully satisfy these conditions 
+by first modelling the finite element mesh by a graph, and then partitioning
+it into equal parts.
+
+Graph partitioning algorithms are also used to compute fill-reducing
+orderings of sparse matrices. These fill-reducing orderings are useful when
+direct methods are used to solve sparse systems of linear equations.
+A good ordering of a sparse matrix dramatically reduces both the amount of
+memory as well as the time required to solve the system of equations.
+Furthermore, the fill-reducing orderings produced by graph partitioning algorithms 
+are particularly suited for parallel direct factorization as they lead to 
+high degree of concurrency during the factorization phase.
+
+Graph partitioning is also used for solving optimization problems arising in
+numerous areas such as design of very large scale integrated circuits 
+(VLSI), storing and accessing spatial databases on disks, transportation management, 
+and data mining.
+
+%}}}1
+
+
+
+%*************************************************************************
+\section{What is new in version 5.0}
+\label{sec:whatisnew}
+%*************************************************************************
+%{{{1
+
+Version 5.0 represents nearly a complete re-write of the code-base whose
+purpose was to streamline and unify the stand-alone programs and API,
+provide better support for 64 bit architectures, enhance its functionality,
+and reduce the memory requirements by re-factoring its internal memory
+management routines. As a result, both the stand-alone programs and API
+routines have changed, making it incompatible with the earlier versions of
+\metis. However, in order to minimize the code changes that the revised API
+will require, the new API relies heavily on reasonable default values for
+most of the new parameters that it introduced.
+
+The following represents a list of some of the major functionality-related
+changes and enhancements that are accessible by both the command-line
+programs and the API routines.
+%
+\begin{itemize}
+%
+\item Multi-constraint partitioning can be used in conjunction with
+minimization of the total communication volume.
+%
+\item All graph and mesh partitioning routines take as input the target
+sizes of the partitions, which among others, allow them to compute
+partitioning solutions that are well-suited for parallel architectures with
+heterogeneous computing capabilities. 
+%
+\item When multi-constraint partitioning is used, the target sizes of the
+partitions are specified on a per partition-constraint pair. 
+%
+\item The multilevel $k$-way partitioning algorithms can compute a
+partitioning solution in which each partition is contiguous.
+%
+\item All partitioning and ordering routines can compute multiple different
+solutions and select the best as the final solution.
+%
+\item The mesh partitioning and mesh-to-graph conversion routines can
+operate on mixed element meshes.
+%
+\item The command-line programs provide access to most of the capabilities
+provided by \metis' API.
+%
+\end{itemize}
+
+
+\subsection{Changes in the command-line programs}
+
+\tblref{tbl:cmdchanges} shows how the v4.x command-line programs map to the
+new set of command-line programs provided by the 5.0 version of \metis. As
+part of these changes, none of the functionality offered by the old
+programs has been removed. On the contrary, the new programs have been
+extended to substantially increase the type of partitionings and orderings
+that can be computed by them. This was achieved by expanding the number of
+optional parameters that these programs can take, which allow users to
+access most of \metis' functionality. Prior to this release,
+if users wanted to access some of the advance features of \metis, they had
+to write their own programs based on the supplied API. 
+
+
+%@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+%{{{2
+\def\coli{1.7in}
+\def\colii{2.0in}
+\def\coliii{2.0in}
+\newlength{\mywidth}
+\setlength{\mywidth}{0in}
+\addtolength{\mywidth}{\coli}
+\addtolength{\mywidth}{\colii}
+\addtolength{\mywidth}{\coliii}
+\addtolength{\mywidth}{.4in}
+\begin{table}[tb]
+\begin{center}
+\begin{minipage}{\mywidth}
+\rule{\linewidth}{2pt}\\
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\coli}{\sf\bf Operation} \ \
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\colii}{\sf\bf 4.x stand-alone program} \ \
+\parbox[t]{\coliii}{\sf\bf 5.x stand-alone program} 
+\\[-5pt]
+%
+\rule{\linewidth}{2pt}\\
+%
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\coli}{Partition a graph} \ \
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\colii}{
+\pmetis\\
+\kmetis}\ \
+\parbox[t]{\coliii}{
+\gpmetis}
+\\[10pt]
+%
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\coli}{Partition a mesh} \ \
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\colii}{
+\partnmesh\\
+\partdmesh} \ \
+\parbox[t]{\coliii}{
+\mpmetis}
+\\[10pt]
+%
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\coli}{\raggedright Compute a fill-reducing ordering of a sparse matrix} \ \
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\colii}{
+\oemetis\\
+\onmetis}\ \
+\parbox[t]{\coliii}{
+\ndmetis}
+\\[10pt]
+%
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\coli}{\raggedright Convert a mesh into a graph} \ \
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\colii}{
+\meshtonodal\\
+\meshtodual} \ \
+\parbox[t]{\coliii}{
+\m2gmetis}
+\\[10pt]
+%
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\coli}{Graph format checker} \ \
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\colii}{
+\graphchk} \ \
+\parbox[t]{\coliii}{
+\graphchk}
+\\[3pt]
+\rule{\linewidth}{2pt}
+\end{minipage}
+\end{center}
+\caption{Mapping between the old 4.x and the new 5.x command-line programs.}
+\label{tbl:cmdchanges}
+\end{table}
+
+%}}}2
+%@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+
+\subsubsection{Migration issues}
+
+In order to support the enhanced functionality offered by the new
+command-line programs, the format of the graph mesh files has changed
+(\secref{sec:usage:iformat}). In the case of the graph file, the new
+format is backwards compatible, so graphs written for the earlier
+format will work correctly when used by \gpmetis and \ndmetis.
+However, the new mesh file format is not backward compatible, and as such
+they should not be used with \mpmetis and \m2gmetis. Fortunately, they can
+be easily converted to the new format by a slightly modifying their header
+line.
+
+
+
+\subsection{Changes in the API routines}
+
+\tblref{tbl:apichanges} shows how the v4.x API routines map to the new set
+of APIs provided by the 5.0 version of \metis. The number of distinct core
+functions has been reduced to seven by expanding the calling sequence of
+the new routines to provide the functionality offered by the old specialized
+routines. In most cases, the functionality provided by the new API routines
+is a superset of that offered by the old routines, especially in the areas
+related to partitioning for heterogeneous computing architectures,
+multi-constraint partitioning, and communication volume-based partitioning
+objectives. 
+
+
+%@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+%{{{2
+\def\coli{1.5in}
+\def\colii{2.2in}
+\def\coliii{2.2in}
+\setlength{\mywidth}{0in}
+\addtolength{\mywidth}{\coli}
+\addtolength{\mywidth}{\colii}
+\addtolength{\mywidth}{\coliii}
+\addtolength{\mywidth}{.4in}
+\begin{table}[tb]
+\begin{center}
+\begin{minipage}{\mywidth}
+\rule{\linewidth}{2pt}\\
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\coli}{\sf\bf Operation} \ \
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\colii}{\sf\bf 4.x routine} \ \
+\parbox[t]{\coliii}{\sf\bf 5.x routine} 
+\\[-5pt]
+%
+\rule{\linewidth}{2pt}\\
+%
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\coli}{Partition a graph} \ \
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\colii}{
+\mapi{PartGraphRecursive}\\
+\mapi{mCPartGraphRecursive}\\
+\mapi{WPartGraphRecursive}}
+\ \
+\parbox[t]{\coliii}{
+\mapi{PartGraphRecursive}}
+\\[10pt]
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\coli}{\ } \ \
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\colii}{
+\mapi{PartGraphKway}\\
+\mapi{mCPartGraphKway}\\
+\mapi{WPartGraphKway}
+\mapi{PartGraphVKway}\\
+\mapi{WPartGraphVKway}
+} \ \
+\parbox[t]{\coliii}{
+\mapi{PartGraphKway}
+}\\[10pt]
+%
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\coli}{Partition a mesh} \ \
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\colii}{
+\mapi{PartMeshNodal}\\
+\mapi{PartMeshDual}
+}\ \
+\parbox[t]{\coliii}{
+\mapi{PartMeshNodal}\\
+\mapi{PartMeshDual}
+}\\[10pt]
+%
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\coli}{\raggedright Compute a fill-reducing ordering of a sparse matrix} \ \
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\colii}{
+\mapi{EdgeND}\\
+\mapi{NodeND}\\
+\mapi{NodeWND}
+}\ \
+\parbox[t]{\coliii}{
+\mapi{NodeND}
+}\\[10pt]
+%
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\coli}{\raggedright Convert a mesh into a graph} \ \
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\colii}{
+\mapi{MeshToNodal}\\
+\mapi{MeshToDual}
+} \ \
+\parbox[t]{\coliii}{
+\mapi{MeshToNodal}\\
+\mapi{MeshToDual}
+}\\[10pt]
+%
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\coli}{Utility routines} \ \
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\colii}{
+\mapi{EstimateMemory}
+}\ \
+\parbox[t]{\coliii}{
+Deprecated
+}\\[10pt]
+%
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\coli}{New utility routines} \ \
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\colii}{
+\ 
+}\ \
+\parbox[t]{\coliii}{
+\mapi{SetDefaultOptions}\\
+\mapi{Free}
+}\\[3pt]
+\rule{\linewidth}{2pt}
+\end{minipage}
+\end{center}
+\caption{Mapping between the old 4.x and the new 5.x API.}
+\label{tbl:apichanges}
+\end{table}
+%}}}2
+%@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+
+
+\subsubsection{Migration issues}
+
+Since the calling sequence of all the API routines and in some cases their
+names has changed, migrating to the new API will require code
+modifications. To ensure that these modifications are minimal, the new API
+routines allow users to provide \option{NULL} as the argument to many of
+the parameters for which there are reasonable defaults. Thus, we expect the
+migration to the new API will be rather straightforward, as long as the
+application does not want to take advantage of the newly added
+capabilities.
+
+% However, one area that may require some additional work are those
+% applications that written in Fortran. Prior to v5.0, \metis' API contained
+% a set of wrapper API routines, whose names were mangled to allow linking by
+% Fortran programs. However, maintaining these name mangled wrappers and
+% providing complete coverage became an issue. For this reason, \metis' API
+% does not include them any more. If a Fortran application wants to use
+% \metis' API will need, if necessary, create these mangled wrappers.
+
+
+%}}}1
+
+
+%*************************************************************************
+\section{Overview of \metis}
+%*************************************************************************
+%{{{1
+
+\metis is a serial software package for partitioning large irregular graphs,
+partitioning large meshes, and computing fill-reducing orderings of sparse matrices.
+\metis has been developed at the Department of Computer Science \& Engineering at the
+University of Minnesota and is freely distributed. Its source code can be downloaded
+directly from {\em https://github.com/KarypisLab/METIS\/}, and is also included in
+numerous software distributions for Unix-like operating systems such as Linux and
+FreeBSD.
+
+The algorithms implemented in \metis are based on the multilevel graph
+partitioning paradigm~\cite{karypis99sisc,karypis98jpdc,karypis98sc}, which
+has been shown to quickly produce high-quality partitionings and
+fill-reducing orderings. The multilevel paradigm, illustrated in
+\figref{fig:mgp}, consists of three phases: graph coarsening, initial
+partitioning, and uncoarsening. 
+%
+In the graph coarsening phase, a series of successively smaller graphs is
+derived from the input graph. Each successive graph is constructed from the
+previous graph by collapsing together a maximal size set of adjacent pairs
+of vertices. This process continues until the graph becomes sufficiently
+small. For multilevel recursive bisection and nested dissection, the
+coarsest graph usually contains at most a few hundred vertices, whereas for
+multilevel $k$-way partitioning its size increases with the number of parts.
+%
+In the initial partitioning phase, a partitioning of the coarsest and
+hence, smallest, graph is computed using relatively simple approaches such
+as the algorithm developed by Kernighan-Lin~\cite{kernighan70bell}. Since
+the coarsest graph is usually very small, this step is very fast.
+%
+Finally, in the uncoarsening phase, the partitioning of the smallest graph
+is \emph{projected} to the successively larger graphs by assigning the
+pairs of vertices that were collapsed together to the same partition as
+that of their corresponding collapsed vertex. After each projection step,
+the partitioning is refined using various heuristic methods to iteratively
+move vertices between partitions as long as such moves improve the quality
+of the partitioning solution. The uncoarsening phase ends when the
+partitioning solution has been projected all the way to the original graph.
+
+
+%************************** 
+\begin{figure}[b] 
+\centerline{\includegraphics[width=3.5in]{./figures/mlp.pdf}}
+\caption{\label{fig:mgp} The three phases of multilevel $k$-way graph partitioning.
+During the coarsening phase, the size of the graph is successively decreased. During
+the initial partitioning phase, a $k$-way partitioning is computed, During the
+multilevel refinement (or uncoarsening) phase, the partitioning is successively
+refined as it is projected to the larger graphs. $G_{0}$ is the input graph, which is
+the finest graph. $G_{i+1}$ is the next level coarser graph of $G_{i}$. $G_{4}$ is
+the coarsest graph.}
+\end{figure}
+%**************************
+
+\metis uses novel approaches to successively reduce the size of the graph
+as well as to refine the partition during the uncoarsening phase. During
+coarsening, \metis employs algorithms that make it easier to find a
+high-quality partition at the coarsest graph. During refinement, \metis
+focuses primarily on the portion of the graph that is close to the
+partition boundary. These highly tuned algorithms allow \metis to quickly
+produce high-quality partitions and fill-reducing orderings for a wide
+variety of irregular graphs, unstructured meshes, and sparse matrices.
+
+\metis provides a set of stand-alone command-line programs for computing
+partitionings and fill-reducing orderings as well as an application
+programming interface (API) that can be used to invoke its various
+algorithms from C/C++ or Fortran programs. The list of stand-alone programs
+and API routines of \metis is shown in \tblref{tbl:metis:interface}. Both
+the programs and the API routines allow the user to alter the behavior of
+the various algorithms, to partition graphs into unequal-size partitions,
+and to compute partitionings that directly minimize the total communication
+volume.
+
+
+%@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+%{{{2
+\def\coli{1.5in}
+\def\colii{1.6in}
+\def\coliii{2.2in}
+%\newlength{\mywidth}
+\setlength{\mywidth}{0in}
+\addtolength{\mywidth}{\coli}
+\addtolength{\mywidth}{\colii}
+\addtolength{\mywidth}{\coliii}
+\addtolength{\mywidth}{.4in}
+\begin{table}
+\begin{center}
+\begin{minipage}{\mywidth}
+\rule{\linewidth}{2pt}\\
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\coli}{\sf\bf Operation} \ \
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\colii}{\sf\bf Stand-alone program} \ \
+\parbox[t]{\coliii}{\sf\bf API routine} 
+\\[-5pt]
+%
+\rule{\linewidth}{2pt}\\
+%
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\coli}{Partition a graph} \ \
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\colii}{
+\gpmetis}\ \
+\parbox[t]{\coliii}{
+\mapi{PartGraphRecursive}\\
+\mapi{PartGraphKway}}\\
+\\[10pt]
+%
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\coli}{Partition a mesh} \ \
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\colii}{
+\mpmetis} \ \
+\parbox[t]{\coliii}{
+\mapi{PartMeshNodal}\\
+\mapi{PartMeshDual}}
+\\[10pt]
+%
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\coli}{\raggedright Compute a fill-reducing ordering of a sparse matrix} \ \
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\colii}{
+\ndmetis} \ \
+\parbox[t]{\coliii}{
+\mapi{NodeND}}
+\\[10pt]
+%
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\coli}{\raggedright Convert a mesh into a graph} \ \
+\parbox[t]{.1in}{} \ \
+\parbox[t]{\colii}{
+\m2gmetis} \ \
+\parbox[t]{\coliii}{
+\mapi{MeshToNodal}\\
+\mapi{MeshToDual}}
+\\[3pt]
+\rule{\linewidth}{2pt}
+\end{minipage}
+\end{center}
+\caption{An overview of \metis' command-line and library interfaces.}
+\label{tbl:metis:interface}
+\end{table}
+%}}}2
+%@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+
+%}}}1
+
+%=========================================================================
+\subsection{Partitioning a graph}
+%=========================================================================
+%{{{1
+
+\metis can partition an unstructured graph into a user-specified number $k$
+of parts using either the multilevel recursive bisection
+\cite{karypis99sisc} or the multilevel $k$-way partitioning
+\cite{karypis98jpdc} paradigms. Both of these methods are able to produce
+high quality partitions. However, \metis's multilevel $k$-way partitioning
+algorithm provides additional capabilities (e.g., minimize the resulting
+subdomain connectivity graph, enforce contiguous partitions, minimize
+alternative objectives, etc.) and as such it may be preferable than
+multilevel recursive bisection. 
+%
+\metis' stand-alone program for partitioning a graph is \gpmetis and the
+functionality that it provides is achieved by the \mapi{PartGraphRecursive}
+and \mapi{PartGraphKway} API routines.
+
+%}}}1
+
+%=========================================================================
+\subsection{Alternate partitioning objectives}
+%=========================================================================
+%{{{1
+
+The objective of the traditional graph partitioning problem is to compute a
+$k$-way partitioning such that the number of edges (or in the case
+of weighted graphs the sum of their weights) that straddle different
+partitions is minimized. This objective is commonly referred to as the
+\emph{edge-cut}. When partitioning is used to distribute a graph or a mesh
+among the processors of a parallel computer, the objective of minimizing
+the edge-cut is only an approximation of the true communication cost
+resulting from the partitioning~\cite{hendrickson98irregular}.
+
+The communication cost resulting from a $k$-way partitioning generally
+depends on the following factors: (i) the total communication volume, (ii)
+the maximum amount of data that any particular processor needs to send and
+receive; and (iii) the number of messages a processor needs to send and
+receive. 
+%
+\metis' multilevel $k$-way partitioning approaches can be used to directly
+minimize the total communication volume resulting from the partitioning
+(first factor). In addition, \metis also provides support for minimizing
+the third factor (which essentially reduces the number of startups) and
+indirectly (up to a point) reduces the second factor. 
+
+
+%}}}1
+
+%=========================================================================
+\subsection{Support for multi-phase and multi-physics computations}
+\label{sec:mc}
+%=========================================================================
+%{{{1
+
+The traditional graph partitioning problem formulation is limited in the
+types of applications that it can effectively model because it specifies
+that only a single quantity be load balanced. Many important types of
+multi-phase and multi-physics computations require that multiple quantities
+be load balanced simultaneously. This is because synchronization steps
+exist between the different phases of the computations, and so, each phase
+must be individually load balanced. That is, it is not sufficient to simply
+sum up the relative times required for each phase and to compute a
+partitioning based on this sum. Doing so may lead to some processors having
+too much work during one phase of the computation (and so, these may still
+be working after other processors are idle), and not enough work during
+another. Instead, it is critical that every processor have an equal amount
+of work from each phase of the computation.
+
+\metis includes partitioning routines that can be used to partition a graph
+in the presence of such multiple balancing constraints. Each vertex is now
+assigned a vector of $m$ weights and the objective of the partitioning
+routines is to minimize the edge-cut subject to the constraints that each
+one of the $m$ weights is equally distributed among the domains. For
+example, if the first weight corresponds to the amount of computation and
+the second weight corresponds to the amount of storage required for each
+element, then the partitioning computed by the new algorithms will balance
+both the computation performed in each domain as well as the amount of
+memory that it requires. The multi-constraint partitioning algorithms and
+their applications are further described in \cite{karypis98sc}.
+%
+The \gpmetis program invokes the multi-constraint partitioning routines
+whenever the input graph specifies more that one set of vertex weights, and
+all of its graph partitioning API routines allow for the specification of
+multiple balancing constraints.
+
+%}}}1
+
+%=========================================================================
+\subsection{Partitioning a mesh}
+%=========================================================================
+%{{{1
+
+\metis provides the \mpmetis program for partitioning meshes arising in
+finite element or finite volume methods. This program take as input the
+element-node array of the mesh and compute a $k$-way partitioning for both
+its elements and its nodes. This program first converts the mesh into
+either a dual graph (\ie., each element becomes a graph vertex) or a nodal
+graph (i.e., each node becomes a graph vertex), and then uses the graph
+partitioning API routines to partition this graph. \metis utilizes a
+flexible approach for creating a graph for a finite element mesh, which
+allows it to handle meshes with different and possibly mixed element types
+(e.g., triangles, tetrahedra, hexahedra, etc.). The functionality  provided
+by \mpmetis is achieved by the \mapi{PartMeshNodal} and \mapi{PartMeshDual}
+API routines.
+
+%}}}1
+
+%=========================================================================
+\subsection{Partitioning for heterogeneous parallel computing architectures}
+%=========================================================================
+%{{{1
+
+Heterogeneous computing platforms containing processing nodes with
+different computational and memory capabilities are becoming increasingly
+more common. \metis' graph and mesh partitioning programs and API routines
+are designed to partition a graph into $k$ parts such that each part
+contains a pre-specified fraction of the total number of
+vertices/elements/nodes. In addition, in the case of multi-constraint
+partitioning, these pre-specified fractions are provided for each one of
+the vertex weights. By matching the weights specified for each partition to
+the relative computational and memory capabilities of the various
+processors, these routines can be used to compute partitionings that
+balance the computations on heterogeneous architectures.
+
+%}}}1
+
+%=========================================================================
+\subsection{Computing a fill-reducing ordering of a sparse matrix}
+%=========================================================================
+%{{{1
+
+\metis provides the \ndmetis program and its associated \mapi{NodeND} API
+routine for computing fill-reducing orderings of sparse matrices based on
+the multilevel nested dissection paradigm \cite{karypis99sisc}. The nested
+dissection paradigm is based on computing a vertex-separator for the
+graph corresponding to the matrix. The nodes in the separator are moved to
+the end of the matrix, and a similar process is applied recursively for
+each one of the other two parts. The multilevel nested dissection paradigm
+is quite effective in producing re-orderings that incur low fill-in.
+
+%}}}1
+
+%=========================================================================
+\subsection{Converting a mesh into a graph}
+%=========================================================================
+%{{{1
+
+\metis provides the \m2gmetis program for converting a mesh into the graph
+format used by \metis. This program can generate either the nodal  or dual
+graph of the mesh. The corresponding API routines are \mapi{MeshToNodal}
+and \mapi{MeshToDual}. Since \metis does not provide API routines that can
+directly compute a multi-constraint partitioning of a mesh, these routines
+can be used to first convert the mesh into a graph, which can then be used
+as input to \metis' graph partitioning routines to obtain such
+partitionings. Note that the conversion creates a graph without vertex
+weights. The weights must be supplied to the graph partitioning routine, or
+added to the graph file, after the conversion.
+
+%}}}1
+
+
+
+%*************************************************************************
+\section{\metis' stand-alone programs}
+\label{sec:usage}
+%*************************************************************************
+%{{{1
+
+\metis provides a variety of programs that can be used to partition graphs,
+partition meshes, compute fill-reducing orderings of sparse matrices, as well 
+as programs to convert meshes into graphs appropriate for \metis's graph 
+partitioning programs.
+
+%}}}1
+
+%=========================================================================
+\subsection{Input file formats}
+\label{sec:usage:iformat}
+%=========================================================================
+%{{{1
+
+The various programs in \metis require as input either a file storing a graph or
+a file storing a mesh. The format of these files are described in the following
+sections.
+
+%}}}1
+
+%=========================================================================
+\subsubsection{Graph file}
+\label{sec:usage:iformat:graph}
+%=========================================================================
+%{{{1
+
+The primary input of the partitioning and fill-reducing ordering programs
+in \metis is the \emph{\bf undirected} graph to be partitioned or
+ordered. This graph is stored in a file and is supplied to the various
+programs as one of the command line parameters. 
+
+A graph $G = (V, E)$ with $n$ vertices and $m$ edges is stored in a plain
+text file that contains $n+1$ lines (excluding comment lines). The first
+line, referred to as the \emph{header line} contains information about the
+size and the type of the graph, while the remaining $n$ lines contain
+information for each vertex of $G$. Any line that starts with `\%' is a
+comment line and is skipped.
+
+The header line contains either two ($n$, $m$), three ($n$, $m$,
+\emph{fmt}), or four ($n$, $m$, \emph{fmt}, \emph{ncon}) parameters. The
+first two parameters ($n$, $m$) are the number of vertices and the number
+of edges, respectively. Note that in determining the number of edges $m$,
+an edge between any pair of vertices $v$ and $u$ is counted {\bf only once}
+and not twice (\ie., we do not count the edge $(v, u)$ separately from $(u,
+v)$). For example, the graph in \figref{fig:graph00} contains 11 edges. 
+
+The \emph{fmt} parameter is used to specify if the graph file contains
+information about vertex sizes, vertex weights, and edge weights. The
+\emph{fmt} parameter is a three-digit binary number. If the least
+significant bit is set to 1 (i.e., the 1st bit from right to left), then
+the graph file provides information about the weights of the edges. If the
+second least significant bit is set to 1 (i.e., the 2nd bit from right to
+left), then the graph file provides information about the weights of the
+vertices. Finally, if the third least significant bit is set to 1 (i.e., the
+3rd bit from right to left), then the graph file provides information about
+the sizes of the vertices. For example, if \emph{fmt} is \texttt{011}, then
+the graph file provides information about both vertex weights and edge
+weights. Note that when the \emph{fmt} parameter is not provided, it is
+assumed that the vertex sizes, vertex weights, and edge weights are all
+equal to 1.
+
+The \emph{ncon} parameter specifies the number of vertex weights associated
+with each vertex of the graph. The value of this parameter determines
+whether or not \metis will use the multi-constraint partitioning algorithms
+(\secref{sec:mc}). If this parameter is omitted, then the vertices of the
+graph are assumed to have a single weight. Note that if \emph{ncon} is
+greater than 0, then the file should contain the required vertex weights
+and the \emph{fmt} parameter should be set appropriately (\ie., the 2nd bit
+from right to left should be set to 1).
+
+The remaining $n$ lines store information about the actual structure of the
+graph. In particular, the $i$th line (excluding comment lines) contains
+information that is relevant to the $i$th vertex. Depending on the value of
+the {\em fmt} and {\em ncon} parameters, the information stored at each
+line is somewhat different. In the most general form (when \emph{fmt} =
+\texttt{111} and \emph{ncon} $>$ 1) each line will have the following
+structure (all elements are integer):
+%
+\[
+%
+s \; w_1 \; w_2 \; \ldots \; w_{ncon} \; v_1 \; e_1 \; v_2 \; e_2 \; \ldots
+\; v_k \; e_k
+%
+\]
+%
+%
+where $s$ is the size of the vertex, $w_1, w_2, \ldots, w_{ncon}$ are the
+\emph{ncon} vertex weights associated with this vertex, $v_1, \ldots, v_k$
+are the vertices adjacent to this vertex, and $e_1, \ldots, e_k$ are the
+weights of these edges. The vertices (i.e., the various $v_i$ entries) are
+numbered starting from~1 (not from~0 as is often done in C). Furthermore,
+the vertex-sizes and vertex-weights must be integers greater or equal to~0,
+whereas the edge-weights must be strictly greater than~0.
+
+The graph must contain at least one edge. It must not contain self-loops
+(\ie., edges that connect a vertex to itself) or multiple edges between the
+same pair of vertices. In addition, each edge must be listed in the lines of
+both of its vertices, and the two entries must have the same weight. The
+partitioning and ordering programs do not check the last three requirements.
+The \graphchk program (\secref{sec:usage:graphchk}) can be used to check
+them.
+
+
+%-------------------------------------------------------
+\paragraph{Vertex size versus vertex weights}
+
+The graph format allows for the specification of both vertex sizes and
+vertex weights. These two quantities are used by \metis for two entirely
+different purposes. The vertex weights are used for ensuring that the
+computed partitionings satisfy the specified balancing constraints (e.g.,
+the sum of the weights of the vertices assigned to each partition is the
+same across the partitions). On the other hand, the vertex sizes are used
+for determining the total communication volume, when \gpmetis
+is invoked with the \option{-objtype=vol} option. The mesh file does not
+store sizes, and as such \mpmetis assumes that they are all equal to~1. Additional details on how the
+vertex size is used to determine the communication volume are provided in
+\secref{sec:library:objective}, which provides the precise formula for
+computing the total communication volume.
+
+
+%-------------------------------------------------------
+\paragraph{Examples}
+
+\begin{figure}[htb]
+\centerline{\includegraphics[width=4.5in]{./figures/graph00.pdf}}
+\caption{Storage format for various type of graphs.}
+\label{fig:graph00}
+\end{figure}
+
+\figref{fig:graph00} illustrates the format by providing some examples.
+%
+The simplest format for a graph $G$ is when the size and weight of all
+vertices and the weight of all the edges is the same. This format is
+illustrated in \figref{fig:graph00}(a). Note, the optional \emph{fmt}
+parameter is skipped in this case.
+%
+However, there are cases in which the edges in $G$ have different weights.
+This is accommodated as shown in \figref{fig:graph00}(b). Now, the
+adjacency list of each vertex contains the weight of the edges in addition
+to the vertices that is connected with. If $v$ has $k$ vertices adjacent to
+it, then the line for $v$ in the graph file contains $2*k$ numbers, each
+pair of numbers stores the vertex that $v$ is connected to, and the weight
+of the edge. Note that the \emph{fmt} parameter is equal to \texttt{001},
+indicating the fact that $G$ has weights on the edges.
+%
+In addition to having weights on the edges, weights on the vertices are
+also allowed, as illustrated in \figref{fig:graph00}(c). In this case, the
+value of \emph{fmt} is equal to \texttt{011}, and each line of the graph
+file first stores the weight of the vertex, and then the weighted adjacency
+list.
+%
+Finally, \figref{fig:graph00}(d) illustrates the format of the input file
+when the vertices of the graph contain multiple weights (3 in this
+example). In this case, the value of \emph{fmt} is equal to \texttt{010},
+and the value of {\em ncon} is equal to~3 (since we have three sets of
+vertex-weights). Each line of the graph file stores the three weights of
+the vertices followed by the adjacency list.
+
+
+%}}}1
+
+%=========================================================================
+\subsubsection{Mesh file}
+\label{sec:usage:iformat:mesh}
+%=========================================================================
+%{{{1
+
+The primary input of the mesh partitioning programs in \metis is the mesh
+to be partitioned. This mesh is stored in a file in the form of the element
+node array. A mesh with $n$ elements is stored in a plain text file that
+contains $n+1$ lines. The first line (i.e., the \emph{header} line)
+contains information about the size and the type of the mesh, while the
+remaining $n$ lines contain the nodes that make up each element.
+
+The first line contains two integer parameters. The first parameter is the
+number of elements $n$ in the mesh. The second parameter, which is
+optional, is the number of weights associated with each element. This is
+equivalent to the \emph{ncon} parameter of the graph file and is used to
+specify the weights of the vertices in the dual graph. If this parameter is
+omitted, the weights of the vertices in the dual graph are assumed to be
+1\footnote{The current mesh format does not allow for the specification of
+weights with the vertices in the nodal graph. If you need to partition the
+nodal graph of a mesh whose vertices can have different weights, then the
+\m2gmetis routine should be used to first create the nodal graph, which
+should be subsequently edited to include the required weights, prior to
+using \gpmetis to partition it.}.
+
+After the first line, the remaining $n$ lines store the element node array.
+In particular for element $i$, line $i+1$ stores the \emph{ncon} integer
+weights associated with the $i$th element (if the optional \emph{ncon}
+parameter has been specified) followed by the nodes that this element is
+made of. The weights and nodes are separated by spaces. The numbering of
+the nodes starts from~1. The nodes of each element can be stored in any
+order. The mesh file allows for mixed elements meshes, and as such the
+number of nodes that are supplied in each line can vary. The number of nodes
+in the mesh is the largest node number that appears in the file. As in the
+case of the graph file, any line that starts with `\%' is a comment line and
+is skipped.
+
+Note that \mpmetis and \m2gmetis support at most one weight per element, and
+that \m2gmetis does not transfer this weight to the dual graph
+(\secref{sec:usage:m2gmetis}).
+
+%}}}1
+
+%=========================================================================
+\subsubsection{Target partition weights file}
+\label{sec:usage:iformat:tpwgts}
+%=========================================================================
+%{{{1
+
+The graph and mesh-partitioning routines take as input an optional file
+that specifies the target weights of the various partitions (using the
+\texttt{-tpwgts} option). This file contains a sequence of lines, whose
+format is as follows:
+%
+\begin{verbatim} 
+  frompid [- topid] [: fromcnum [- tocnum]] = twgt
+\end{verbatim}
+%
+where \texttt{frompid} and \texttt{topid} specify partition numbers
+(numbering starting from 0), \texttt{fromcnum} and \texttt{tocnum} specify
+constraint numbers (numbering starting from 0), and \texttt{twgt} is a
+floating point number specifying a fraction of the total weight, which must
+be greater than 0.0 and less than 1.0. The parts in square-brackets indicate optional parts.
+The meaning of the above specification is as follows: For each of the
+constraints from \texttt{fromcnum} up to and including \texttt{tocnum} for
+the partitions starting from \texttt{frompid} up to and including
+\texttt{topid} will be assigned a target weight of \texttt{twgt}.
+If \texttt{[- topid]} is not supplied, then \texttt{topid} =
+\texttt{frompid}. If \texttt{[- tocnum]} is not supplied, then
+\texttt{tocnum} = \texttt{fromcnum}. If \texttt{[: fromcnum [- tocnum]]}
+is not supplied, then \texttt{fromcnum}=0 and \texttt{tocnum}=\texttt{ncon}-1.
+
+If the file does not contain a \texttt{twgt} specification for all the
+target partition weight/constraint combinations, then the \texttt{twgt} for
+the unspecified ones is determined by equally distributing the left-over
+portion of the total weight for each constraint. In this case, the sum of
+the specified \texttt{twgt} values for that constraint must be less than
+1.0. If the file contains a \texttt{twgt} specification for all the
+partitions of a constraint, then these values are scaled so that their sum
+becomes 1.0. The file must not contain comment lines, empty lines, or tab
+characters.
+
+For example, assuming that \texttt{ncon=1}, \texttt{nparts=5}, then the 
+following \texttt{tpwgts} file 
+\begin{verbatim}
+  0-1 = .2
+  4   = .3
+\end{verbatim}
+specifies the following target partition weights:
+\begin{verbatim}
+part[0]=.2; part[1]=.2; part[2]=.15; part[3]=.15; and part[4]=0.3
+\end{verbatim}
+Note that the \texttt{.15} fractions for \texttt{part[2]} and
+\texttt{part[3]} are due to the equal distribution of the left-over weight
+(1.0 - .7).
+
+%}}}1
+
+
+%=========================================================================
+\subsection{Output file formats}
+\label{sec:usage:oformat}
+%=========================================================================
+%{{{1
+
+The output of \metis is either a partition or an ordering file, depending on 
+whether \metis is used for graph/mesh partitioning or for sparse matrix ordering.
+The format of these files are described in the following sections.
+
+%}}}1
+
+%=========================================================================
+\subsubsection{Partition file}
+\label{sec:usage:oformat:part}
+%=========================================================================
+%{{{1
+
+The partition file of a graph with $n$ vertices consists of $n$ lines with a
+single number per line. The $i$th line of the file contains the partition number 
+that the $i$th vertex belongs to. Partition numbers start from 0 up to the number 
+of partitions minus one.
+
+%}}}1
+
+
+%=========================================================================
+\subsubsection{Ordering file}
+\label{sec:usage:oformat:order}
+%=========================================================================
+%{{{1
+
+The ordering file of a graph with $n$ vertices consists of $n$ lines with a
+single number per line. The $i$th line of the ordering file contains the new
+order of the $i$th vertex of the graph. The numbering in the ordering file 
+starts from~0.
+
+Note that the ordering file stores what is referred to as the inverse permutation 
+vector {\em iperm\/} of the ordering. Let $A$ be a matrix and let $A'$ be the 
+reordered matrix. The inverse permutation vector maps the $i$th row (column) of 
+$A$ into the $\mbox{\em iperm}[i]$ row (column) of $A'$.
+
+%}}}1
+
+
+%=========================================================================
+\subsection{Programs}
+\label{sec:usage:gpmetis}
+%=========================================================================
+\clearpage
+%{{{1
+\addcontentsline{toc}{subsubsection}{\protect{\hspace{0.8cm}}\gpmetis}
+\begin{tabbing}
+{\sf\bf gpmetis} \= [options] graphfile nparts
+\end{tabbing}
+
+\noindent
+\begin{description}
+\item[{\bf\sf Description}]\mbox{}\\
+   Partitions a graph into a specified number of parts. The computed
+   partitioning is stored in a file named \texttt{graphfile.part.nparts},
+   where \texttt{graphfile} and \texttt{nparts} correspond to the specified
+   parameters.
+
+\item[{\bf\sf Parameters}]\mbox{}\\
+  \vspace{-20pt} 
+  \begin{Lentry}
+    \item[graphfile]
+      The name of the file that stores the graph to be partitioned
+      (\secref{sec:usage:iformat:graph}).
+
+    \item[nparts]
+      The number of parts that the graph will be partitioned into. It
+      should be greater than 1.
+  \end{Lentry}
+
+\item[{\bf\sf Options}]\mbox{}\\
+  \vspace{-20pt} 
+  \begin{Lentry}
+    \item[-ptype=string]
+       Specifies the scheme used for computing the partitioning.
+       Possible values:
+       \begin{Ventry}{kway}{\tt}
+         \item[rb]   Multilevel recursive bisectioning.
+         \item[kway] Multilevel $k$-way partitioning [default].
+       \end{Ventry}
+
+    \item[-ctype=string]
+       Specifies the scheme used to match the vertices of the graph
+       during the coarsening. Possible values:
+       \begin{Ventry}{shem}{\tt}
+         \item[rm]      Random matching.
+         \item[shem]    Sorted heavy-edge matching [default].
+       \end{Ventry}
+
+    \item[-iptype=string (applies only when -ptype=rb)]
+       Specifies the scheme used to compute the initial partitioning
+       of the graph. Possible values:
+       \begin{Ventry}{random}{\tt}
+         \item[grow]    Grows a bisection using a greedy strategy [default
+                        for graphs with a single constraint].
+         \item[random]  Computes a bisection at random followed by a
+                        refinement [default for graphs with multiple
+                        constraints].
+       \end{Ventry}
+
+    \item[-objtype=string (applies only when -ptype=kway)]
+       Specifies the partitioning's objective function.
+       Possible values:
+       \begin{Ventry}{vol}{\tt}
+         \item[cut]   Edgecut minimization [default].
+         \item[vol]   Total communication volume minimization.
+       \end{Ventry}
+
+    \item[-no2hop]
+       Specifies that the coarsening will not perform any 2--hop matchings
+       when the standard matching approach fails to sufficiently coarsen the
+       graph. The 2--hop matching is very effective for graphs with power-law
+       degree distributions. If the quality of the partitionings when
+       compared to that obtained by earlier versions of \metis is low, then
+       this option can be specified to turn off this type of matching.
+
+    \item[-contig (applies only when -ptype=kway)]
+       Specifies that the partitioning routines should try to produce
+       partitions that are contiguous. Note that if the input graph is
+       not connected this option is ignored.
+
+    \item[-minconn (applies only when -ptype=kway)]
+       Specifies that the partitioning routines should try to minimize the
+       maximum degree of the subdomain graph, i.e., the graph in which
+       each partition is a node, and edges connect subdomains with a
+       shared interface.
+
+    \item[-tpwgts=filename]
+       %
+       Specifies the name of the file that stores for each constraint the
+       target weights for each partition
+       (\secref{sec:usage:iformat:tpwgts}). By default, for each
+       constraint, all partitions are assumed to be of the same size.
+
+    \item[-ufactor=int]
+       %
+       Specifies the maximum allowed load imbalance among the partitions.
+       It is described under \option{METIS\_OPTION\_UFACTOR}
+       in \secref{sec:api:options}.
+       
+       Note that in the case of multiple constraints, the same load
+       imbalance tolerance is applied to all the constraints. Use -ubvec
+       to provide per-constraint load imbalance tolerances.
+       
+    \item[-ubvec=string]
+       %
+       Specifies the per-constraint allowed load imbalance among
+       partitions. The string must contain a space separated list of
+       floating point numbers, one for each of the constraints. For
+       example, for three constraints, the string can be \texttt{"1.02 1.2
+       1.35"} indicating a desired maximum load imbalance of 2\%, 20\%, and
+       35\%, respectively. The load imbalance is defined in a way similar
+       to -ufactor. If supplied, this parameter takes priority over
+       ufactor.
+
+    \item[-niparts=int (applies only when -ptype=kway)]
+       %
+       Specifies the number of initial partitionings that will be computed
+       on the coarsest graph. The best one is selected. By default, this
+       number is determined automatically.
+
+    \item[-dropedges]
+       %
+       Specifies that some of the edges with small weights are removed from
+       the successively coarser graphs. By default, all edges are kept.
+
+    \item[-ondisk]
+       %
+       Specifies that large graphs are stored on disk during the coarsening
+       to reduce the memory requirements. The files are created in the
+       current directory and are deleted when they are no longer needed.
+
+    \item[-niter=int]
+       %
+       Specifies the number of iterations for the refinement algorithms at
+       each stage of the uncoarsening process. Default is 10.
+
+    \item[-ncuts=int]
+       %
+       Specifies the number of different partitionings that it will
+       compute. The final partitioning is the one that achieves the best
+       edgecut or communication volume. Default is 1.
+
+    \item[-nooutput]
+       %
+       Specifies that no partitioning file should be generated.
+
+    \item[-seed=int]
+       %
+       Selects the seed of the random number generator.  
+
+    \item[-dbglvl=int]
+       %
+       Specifies the type of progress/debugging information that will be
+       printed to \option{stdout}. The supplied value corresponds to the
+       addition (bitwise OR) of the various values described in
+       \secref{sec:api:options} for \option{METIS\_OPTION\_DBGLVL}. The
+       default value is 0 (no progress/debugging information).
+
+    \item[-help]
+       %
+       Displays the command-line options along with a description.
+
+  \end{Lentry}
+
+
+%\item[{\bf\sf Examples}]\mbox{}\\
+%   Various examples of running \gpmetis are shown in \figref{fig:examples:gpmetis}.
+\end{description}
+
+%}}}1
+
+\clearpage
+%=========================================================================
+%\subsection{Mesh partitioning}
+\label{sec:usage:mpmetis}
+%=========================================================================
+%{{{1
+\addcontentsline{toc}{subsubsection}{\protect{\hspace{0.8cm}}\mpmetis}
+\begin{tabbing}
+{\sf\bf mpmetis} \= [options] meshfile nparts
+\end{tabbing}
+
+\noindent \begin{description} \item[{\bf\sf Description}]\mbox{}\\
+   %
+   Partitions a mesh into a specified number of parts. The computed
+   partitioning is stored in two files named:
+   \texttt{meshfile.npart.nparts\/} that stores the partitioning of the
+   nodes, and \texttt{meshfile.epart.nparts\/} that stores the partitioning
+   of the elements. The \texttt{meshfile} and \texttt{nparts} components of
+   those files correspond to the specified parameters. The format of the
+   partitioning files is described in \secref{sec:usage:oformat:part}.
+
+\item[{\bf\sf Parameters}]\mbox{}\\
+  \vspace{-20pt} 
+  \begin{Lentry}
+    \item[meshfile]
+      The name of the file that stores the mesh to be partitioned
+      (\secref{sec:usage:iformat:mesh}).
+
+    \item[nparts]
+      The number of parts that the mesh will be partitioned into. It
+      should be greater than 1.
+  \end{Lentry}
+
+\item[{\bf\sf Options}]\mbox{}\\
+  \vspace{-20pt} 
+  \begin{Lentry}
+    \item[-gtype=string]
+       Specifies the graph to be used for computing the partitioning
+       The possible values are:
+       \begin{Ventry}{nodal}{\tt}
+         \item[dual]   Partition the dual graph of the mesh [default].
+         \item[nodal]  Partition the nodal graph of the mesh.
+       \end{Ventry}
+
+    \item[-ncommon=int (applies only when -gtype=dual)]
+       Specifies the number of common nodes that two elements must have
+       in order to put an edge between them in the dual graph. Given two 
+       elements $e_1$ and $e_2$, containing $n_1$ and $n_2$ nodes, 
+       respectively, then an edge will connect the vertices in the dual 
+       graph corresponding to $e_1$ and $e_2$ if the number of common nodes 
+       between them is greater than or equal to $\min(ncommon, n_1-1,
+       n_2-1)$. 
+       
+       The default value is 1, indicating that two elements will be
+       connected via an edge as long as they share one node. However, this
+       will tend to create too many edges (increasing the memory and time
+       requirements of the partitioning). The user should select higher
+       values that are better suited for the element types of the mesh that
+       wants to partition. For example, for tetrahedron meshes, ncommon
+       should be 3, which creates an edge between two tets when they share
+       a triangular face (i.e., 3 nodes).
+
+    \item[-ptype, -ctype, -iptype, -objtype, -contig, -minconn, -tpwgts,
+          -ufactor, -niter, -ncuts, -nooutput, -seed,]
+    \vspace{1ex}
+    \item[-dbglvl, -help]
+    \vspace{-2ex}
+       %
+       Similar to the corresponding options of \gpmetis.
+
+  \end{Lentry}
+
+
+\item[{\bf\sf Notes}]\mbox{}\\
+   The current version of \mpmetis supports only single constraint
+   partitioning. The element weights of the mesh file are used only when
+   -gtype=dual.
+\end{description}
+
+%}}}1
+
+
+\clearpage
+%=========================================================================
+%\subsection{Sparse matrix reordering}
+\label{sec:usage:order}
+%=========================================================================
+%{{{1
+\addcontentsline{toc}{subsubsection}{\protect{\hspace{0.8cm}}\ndmetis}
+\begin{tabbing}
+{\sf\bf ndmetis} \= [options] graphfile 
+\end{tabbing}
+
+\noindent \begin{description} \item[{\bf\sf Description}]\mbox{}\\
+   %
+   Computes a fill-reducing ordering of the vertices of the graph using
+   multilevel nested dissection. The computed ordering is stored in a file
+   named \texttt{graphfile.iperm}, whose format is described in
+   \secref{sec:usage:oformat:order}. The graph can have at most one weight
+   per vertex. The edge weights and the vertex sizes, if any, are ignored.
+
+\item[{\bf\sf Parameters}]\mbox{}\\
+  \vspace{-20pt} 
+  \begin{Lentry}
+    \item[graphfile]
+      The name of the file that stores the graph to be re-ordered
+      (\secref{sec:usage:iformat:graph}).
+  \end{Lentry}
+
+\item[{\bf\sf Options}]\mbox{}\\
+  \vspace{-20pt} 
+  \begin{Lentry}
+    \item[-ctype=string]
+       Specifies the scheme to be used to match the vertices of the graph
+       during the coarsening. The possible values are:
+       \begin{Ventry}{shem}{\tt}
+         \item[rm]      Random matching.
+         \item[shem]    Sorted heavy-edge matching [default].
+       \end{Ventry}
+
+    \item[-iptype=string]
+       Specifies the scheme to be used to compute the initial vertex
+       separator of the graph. The possible values are:
+       \begin{Ventry}{edge}{\tt}
+         \item[edge]    Derive the separator from an edge cut.
+         \item[node]    Grow a bisection using a greedy node-based strategy
+                        [default].
+       \end{Ventry}
+       Note that the default value of the \mapi{NodeND} API routine is
+       different (\option{METIS\_IPTYPE\_EDGE}).
+
+    \item[-rtype=string]
+       Specifies the scheme to be used for refinement. The possible values 
+       are:
+       \begin{Ventry}{2sided}{\tt}
+         \item[1sided]  One-sided node-based refinement [default].
+         \item[2sided]  Two-sided node-based refinement.
+       \end{Ventry}
+
+    \item[-ufactor=int]
+       %
+       Specifies the maximum allowed load imbalance between the left and
+       right partitions during each bisection. It is described under
+       \option{METIS\_OPTION\_UFACTOR} in \secref{sec:api:options}.
+       Default is 200, indicating a load imbalance of 1.20.
+       
+    \item[-pfactor=int]
+       %
+       Specifies the minimum degree of the vertices that will be ordered
+       last. It is described under \option{METIS\_OPTION\_PFACTOR} in
+       \secref{sec:api:options}. Default value is 0, indicating
+       that no vertices are removed.
+       
+    \item[-no2hop]
+       Specifies that the coarsening will not perform any 2--hop matchings
+       when the standard matching approach fails to sufficiently coarsen the
+       graph. The 2--hop matching is very effective for graphs with power-law
+       degree distributions. If the quality of the orderings when
+       compared to that obtained by earlier versions of \metis is low, then
+       this option can be specified to turn off this type of matching.
+
+    \item[-nocompress]
+       Specifies that the graph should not be compressed by combining
+       together vertices that have identical adjacency lists.
+
+    \item[-ccorder]
+       Specifies that the connected components that remain after the removal
+       of each separator should be identified and ordered separately.
+
+    \item[-niter=int]
+       %
+       Specifies the number of iterations for the refinement algorithms at
+       each stage of the uncoarsening process. Default is 10.
+
+    \item[-nseps=int]
+       %
+       Specifies the number of different separators that it will compute at
+       each level of nested dissection. The final separator that is used is
+       the smallest one. Default is 1. Additional details are provided under
+       \option{METIS\_OPTION\_NSEPS} in \secref{sec:api:options}.
+
+    \item[-ondisk]
+       %
+       Similar to the corresponding option of \gpmetis.
+
+    \item[-nooutput]
+       %
+       Specifies that no ordering file should be generated.
+
+    \item[-seed=int]
+       %
+       Selects the seed of the random number generator.  
+
+    \item[-dbglvl=int]
+       %
+       Similar to the corresponding option of \gpmetis.
+
+    \item[-help]
+       %
+       Displays the command-line options along with a description.
+
+  \end{Lentry}
+
+\end{description}
+
+%}}}1
+
+
+\clearpage
+%=========================================================================
+%\subsection{Mesh to graph conversion}
+\label{sec:usage:m2gmetis}
+%=========================================================================
+%{{{1
+\addcontentsline{toc}{subsubsection}{\protect{\hspace{0.8cm}}\m2gmetis}
+\begin{tabbing}
+{\sf\bf m2gmetis} \= [options] meshfile graphfile
+\end{tabbing}
+
+\noindent \begin{description} \item[{\bf\sf Description}]\mbox{}\\
+   %
+   Converts a mesh into a graph that is compatible with \metis.
+
+\item[{\bf\sf Parameters}]\mbox{}\\
+  \vspace{-20pt} 
+  \begin{Lentry}
+    \item[meshfile]
+      The name of the file that stores the mesh to be converted
+      (\secref{sec:usage:iformat:mesh}).
+
+    \item[graphfile]
+      The name of the file that will store the generated graph.
+  \end{Lentry}
+
+\item[{\bf\sf Options}]\mbox{}\\
+  \vspace{-20pt} 
+  \begin{Lentry}
+    \item[-gtype=string]
+       Specifies the type of the graph to be generated.
+       The possible values are:
+       \begin{Ventry}{nodal}{\tt}
+         \item[dual]   Generates the dual graph of the mesh [default].
+         \item[nodal]  Generates the nodal graph of the mesh.
+       \end{Ventry}
+
+    \item[-ncommon=int (applies only when -gtype=dual)]
+       %
+       Similar to the corresponding option of \mpmetis.
+
+    \item[-dbglvl=int]
+       %
+       Similar to the corresponding option of \gpmetis.
+
+    \item[-help]
+       %
+       Displays the command-line options along with a description.
+
+  \end{Lentry}
+
+\item[{\bf\sf Notes}]\mbox{}\\
+   The generated graph does not contain vertex weights. If the mesh file
+   specifies one weight per element, \m2gmetis ignores these weights without
+   printing a message. If it specifies more than one weight per element,
+   \m2gmetis stops without generating a graph. To partition the dual graph
+   using element weights, generate the graph from a mesh file without
+   weights, and then add the weights to the graph file as described in
+   \secref{sec:usage:iformat:graph}.
+\end{description}
+
+%}}}1
+
+
+\clearpage
+%=========================================================================
+%\subsection{Graph file consistency checker}
+\label{sec:usage:graphchk}
+%=========================================================================
+%{{{1
+\addcontentsline{toc}{subsubsection}{\protect{\hspace{0.8cm}}\graphchk}
+\begin{tabbing}
+{\sf\bf graphchk} \= graphfile [fixedfile]
+\end{tabbing}
+
+\noindent \begin{description} \item[{\bf\sf Description}]\mbox{}\\
+   %
+   Checks the graph for format correctness and consistency.
+
+\item[{\bf\sf Parameters}]\mbox{}\\
+  \vspace{-20pt} 
+  \begin{Lentry}
+    \item[graphfile]
+      The name of the file that stores the graph to be checked 
+      (\secref{sec:usage:iformat:graph}).
+
+    \item[fixedfile]
+      This is an optional parameter that specifies the name of the file
+      to store the fixed input graph. This file will only be generated if
+      there were errors in the input graph. Note that the number of edges in
+      the header line must agree with the number of entries in the adjacency
+      lists. Otherwise, \graphchk reports this error and stops.
+  \end{Lentry}
+
+\end{description}
+
+%}}}1
+
+\clearpage
+
+
+%*************************************************************************
+\section{\metis' API}
+\label{sec:library}
+%*************************************************************************
+%{{{1
+
+The various routines implemented in \metis' stand-alone programs can be
+directly accessed from a C, C++, or Fortran program by using the supplied
+library. In the rest of this section we describe \metis' API by first
+describing various calling and usage conventions, the various data
+structures used to pass information into and get information out of the
+routines, followed by a detailed description of the calling sequence of the
+various routines.
+
+%}}}1
+
+%=========================================================================
+\subsection{Header files}
+\label{sec:library:headerfiles}
+%=========================================================================
+%{{{1
+
+Any program using \metis' API needs to include the \texttt{metis.h} header
+file. This file provides function prototypes for the various API routines
+and defines the various data types and constants used by these routines.
+
+The \texttt{metis.h} file defines two important data types, whose widths are
+selected when \metis is built. These are the \idxt data type for
+storing integer quantities and the \realt data type for storing floating
+point quantities. The \idxt data type can be defined to be either a 32 or
+64 bit signed integer, whereas the \realt data type can be defined to be
+either a single or double precision floating point number. By default, both
+are 32 bits wide. The options \texttt{i64=1} and \texttt{r64=1} of
+\texttt{make config} change the width of \idxt and \realt, respectively, to
+64 bits. All of \metis' API
+routines take as input arrays and/or scalars that are of these two data
+types. In addition, \texttt{metis.h} defines various \texttt{enum} data
+types for specifying various options and for returning status codes. 
+
+
+%}}}1
+
+%=========================================================================
+\subsection{Use of \texttt{NULL} parameters}
+\label{sec:library:null}
+%=========================================================================
+%{{{1
+
+\metis' API routines take a large number of parameters, allowing the user
+to model complex graphs and specify complex partitioning/ordering
+requirements. However, for most uses of \metis, this level of complexity
+may not be required. For that purpose and to also simplify the complexity
+associated with using its API, \metis allows the application to specify
+a \texttt{NULL} value to many of these optional/advanced parameters. 
+The API routines that will be described in subsequent sections will mark
+these parameters by following them with a \texttt{(NULL)}.
+
+%}}}1
+
+
+
+%=========================================================================
+\subsection{C/C++ and Fortran Support}
+\label{sec:library:fortran}
+%=========================================================================
+%{{{1
+
+The various routines in \metis' API can be called from either C/C++ or
+Fortran programs. Using C/C++ with \metis' API is quite straightforward (as
+\metis is written entirely in C). However, \metis' API fully supports
+Fortran as well. This support comes in three forms. 
+
+\begin{enumerate}
+%
+\item
+%
+  All the scalar arguments in the routines are passed by reference to
+  facilitate Fortran programs. 
+
+\item
+%
+  All the routines take a parameter called {\em numflag} or an
+  \texttt{options} parameter called \texttt{METIS\_OPTION\_NUMBERING}
+  indicating whether or not the numbering of the graph or mesh starts
+  from~0~or~1. In C~programs numbering usually starts from~0, whereas in
+  Fortran programs numbering starts from~1.
+
+\item
+%
+  \metis' API incorporates alternative names for each of the routines to
+  facilitate linking the library with Fortran programs. In particular, for
+  every function, \metis' API provides four additional names, one all
+  capital, one all lower case, one all lower case with `\_' appended to it,
+  and one with `\_\_' appended to it. For example, for
+  \texttt{METIS\_PartGraphKway}, \metis' API provides
+  \texttt{METIS\_PARTGRAPHKWAY}, \texttt{metis\_partgraphkway},
+  \texttt{metis\_partgraphkway\_\/}, and
+  \texttt{metis\_partgraphkway\_\_\/}. These extra names allow the library
+  to be directly linked into Fortran programs on a wide range of
+  architectures including Cray, SGI, and HP. If you still encounter
+  problems linking with the library let us know so we can include
+  appropriate support.
+%
+\end{enumerate}
+
+Note that \texttt{metis.h} is a C~header file and that \metis does not
+provide an equivalent file for Fortran. A Fortran program needs to use the
+numeric values of the various constants, which are listed in
+\tblref{tbl:optionvalues}.
+
+
+%=========================================================================
+\subsection{Options array}
+\label{sec:library:options}
+\label{sec:api:options}
+%=========================================================================
+%{{{1
+
+Most of the API routines take as a parameter an array called
+\texttt{options}, which allow the application to fine-tune and modify
+various aspects of the internal algorithms used by \metis. The application
+must define this array as 
+%
+\begin{verbatim}
+  idx_t options[METIS_NOPTIONS];
+\end{verbatim}
+and the meaning of its various entries are as follows:
+
+\begin{Lentry}
+  \item[options{[\tt METIS\_OPTION\_PTYPE]}]
+    Specifies the partitioning method that is used by \mapi{PartMeshDual} and
+    \mapi{PartMeshNodal}. The other routines ignore it. Possible values are:
+    \begin{Ventry}{METIS\_PTYPE\_KWAY}{\tt}
+      \item[METIS\_PTYPE\_RB]
+        Multilevel recursive bisectioning.
+      \item[METIS\_PTYPE\_KWAY]
+        Multilevel $k$-way partitioning [default].
+    \end{Ventry}
+
+
+  \item[options{[\tt METIS\_OPTION\_OBJTYPE]}]
+    Specifies the type of objective. Possible values are:
+    \begin{Ventry}{METIS\_OBJTYPE\_CUT}{\tt}
+      \item[METIS\_OBJTYPE\_CUT]
+        Edge-cut minimization [default].
+      \item[METIS\_OBJTYPE\_VOL]
+        Total communication volume minimization. This value is valid only for
+        multilevel $k$-way partitioning.
+    \end{Ventry}
+
+
+  \item[options{[\tt METIS\_OPTION\_CTYPE]}]
+     Specifies the matching scheme to be used during coarsening. Possible values are:
+     \begin{Ventry}{METIS\_CTYPE\_SHEM}{\tt}
+       \item[METIS\_CTYPE\_RM]  
+         Random matching.
+       \item[METIS\_CTYPE\_SHEM]  
+         Sorted heavy-edge matching [default].
+     \end{Ventry}
+
+
+  \item[options{[\tt METIS\_OPTION\_IPTYPE]}]
+     Determines the algorithm used during initial partitioning. The possible
+     values for multilevel recursive bisection are:
+     \begin{Ventry}{METIS\_IPTYPE\_RANDOM}{\tt}
+       \item[METIS\_IPTYPE\_GROW]
+         Grows a bisection using a greedy strategy [default for a single
+         constraint].
+       \item[METIS\_IPTYPE\_RANDOM]
+         Computes a bisection at random followed by a refinement [default for
+         multiple constraints].
+     \end{Ventry}
+     The possible values for \mapi{NodeND} are:
+     \begin{Ventry}{METIS\_IPTYPE\_RANDOM}{\tt}
+       \item[METIS\_IPTYPE\_EDGE]
+         Derives a separator from an edge cut [default].
+       \item[METIS\_IPTYPE\_NODE]
+         Grows a bisection using a greedy node-based strategy.
+     \end{Ventry}
+     This option should not be set for multilevel $k$-way partitioning, which
+     always uses multilevel recursive bisection to compute the initial
+     partitioning.
+
+
+  \item[options{[\tt METIS\_OPTION\_RTYPE]}]
+     Determines the algorithm used for refinement in \mapi{NodeND}. Possible
+     values are:
+     \begin{Ventry}{METIS\_RTYPE\_SEP1SIDED}{\tt}
+       \item[METIS\_RTYPE\_SEP2SIDED]
+          Two-sided node FM refinement.
+       \item[METIS\_RTYPE\_SEP1SIDED]
+          One-sided node FM refinement [default].
+     \end{Ventry}
+     The partitioning routines ignore this option. Multilevel recursive
+     bisection uses an FM-based cut refinement, and multilevel $k$-way
+     partitioning uses a greedy cut and volume refinement.
+
+  \item[options{[\tt METIS\_OPTION\_NCUTS]}]
+     %
+     Specifies the number of different partitionings that it will compute.
+     The final partitioning is the one that achieves the best edgecut or
+     communication volume. Default is 1.
+
+  \item[options{[\tt METIS\_OPTION\_NIPARTS]}]
+     %
+     Specifies the number of initial partitionings that multilevel $k$-way
+     partitioning will compute on the coarsest graph. The best one is
+     selected. By default, this number is determined automatically.
+
+  \item[options{[\tt METIS\_OPTION\_NSEPS]}]
+     %
+     Specifies the number of different separators that it will compute at
+     each level of nested dissection. The final separator that is used is
+     the smallest one. Default is 1. Note that if this value is 1 and the
+     compression of the graph (\texttt{METIS\_OPTION\_COMPRESS}) reduces the
+     number of vertices by a factor greater than 1.5, then two separators are
+     computed. Multiple separators are computed only for the graphs of the
+     nested dissection that have at least 2000 vertices (1000 if the graph was
+     compressed).
+
+  \item[options{[\tt METIS\_OPTION\_NUMBERING]}]
+     Used to indicate which numbering scheme is used for the adjacency structure of 
+     a graph or the element-node structure of a mesh. The possible values are:
+     \begin{Ventry}{9}{\rm}
+       \item[0]  C-style numbering is assumed that starts from 0 [default].
+       \item[1]  Fortran-style numbering is assumed that starts from 1.
+     \end{Ventry}
+
+  \item[options{[\tt METIS\_OPTION\_NITER]}]
+     %
+     Specifies the number of iterations for the refinement algorithms at
+     each stage of the uncoarsening process. Default is 10.
+
+  \item[options{[\tt METIS\_OPTION\_SEED]}]
+     %
+     Specifies the seed for the random number generator. By default, the same
+     fixed seed is used in every call.
+
+  \item[options{[\tt METIS\_OPTION\_MINCONN]}]
+     %
+     Specifies that the partitioning routines should try to minimize the
+     maximum degree of the subdomain graph, i.e., the graph in which each
+     partition is a node, and edges connect subdomains with a shared
+     interface.
+     \begin{Ventry}{9}{\rm}
+       \item[0]  Does not explicitly minimize the maximum connectivity [default].
+       \item[1]  Explicitly minimize the maximum connectivity.
+     \end{Ventry}
+
+  \item[options{[\tt METIS\_OPTION\_NO2HOP]}]
+     %
+     Specifies that the coarsening will not perform any 2--hop matchings 
+     when the standard matching approach fails to sufficiently coarsen the 
+     graph. The 2--hop matching is very effective for graphs with power-law 
+     degree distributions. 
+     \begin{Ventry}{9}{\rm}
+       \item[0]  Performs a 2--hop matching [default].
+       \item[1]  Does not perform a 2--hop matching.
+     \end{Ventry}
+     
+  \item[options{[\tt METIS\_OPTION\_CONTIG]}]
+     %
+     Specifies that the partitioning routines should try to produce
+     partitions that are contiguous. Note that if the input graph is not
+     connected this option is ignored.
+     \begin{Ventry}{9}{\rm}
+       \item[0]  Does not force contiguous partitions [default].
+       \item[1]  Forces contiguous partitions.
+     \end{Ventry}
+
+  \item[options{[\tt METIS\_OPTION\_COMPRESS]}]
+     %
+     Specifies that the graph should be compressed by combining
+     together vertices that have identical adjacency lists. The graph is not
+     compressed if vertices are removed from it due to
+     \texttt{METIS\_OPTION\_PFACTOR}.
+     \begin{Ventry}{9}{\rm}
+       \item[0]  Does not try to compress the graph.
+       \item[1]  Tries to compress the graph [default].
+     \end{Ventry}
+
+  \item[options{[\tt METIS\_OPTION\_CCORDER]}]
+     % 
+     Specifies if the connected components that remain after the removal of
+     each separator should be identified and ordered separately.
+     \begin{Ventry}{9}{\rm}
+       \item[0]  Does not identify the connected components [default].
+       \item[1]  Identifies the connected components.
+     \end{Ventry}
+
+  \item[options{[\tt METIS\_OPTION\_PFACTOR]}]
+     % 
+     Specifies the minimum degree of the vertices that will be ordered
+     last. If the specified value is $x>0$, then any vertices with a degree
+     greater than or equal to 0.1*$x$*(average degree) are removed from the graph, an
+     ordering of the rest of the vertices is computed, and an overall
+     ordering is computed by ordering the removed vertices at the end of
+     the overall ordering. For example if $x = 40$, and the average degree
+     is $5$, then the algorithm will remove all vertices with degree
+     greater than or equal to $20$. The vertices that are removed are ordered last
+     (\ie., they are automatically placed in the top-level separator). Good
+     values are often in the range of 60 to 200 (\ie., 6 to 20 times more
+     than the average). Default value is 0, indicating that no vertices are
+     removed.
+
+     Used to control whether or not the ordering algorithm should remove
+     any vertices with high degree (\ie., dense columns). This is
+     particularly helpful for certain classes of LP matrices, in which
+     there are a few vertices that are connected to many other vertices. By
+     removing these vertices prior to ordering, the quality and the
+     amount of time required to do the ordering improves. 
+
+  \item[options{[\tt METIS\_OPTION\_UFACTOR]}]
+     %
+     Specifies the maximum allowed load imbalance among the partitions. A
+     value of $x$ indicates that the allowed load imbalance is
+     $1+x/1000$. The load imbalance for the $j$th constraint is defined
+     to be $\max_i(w[j,i]/t[j,i])$, where $w[j,i]$ is the fraction of the
+     overall weight of the $j$th constraint that is assigned to the $i$th
+     partition and $t[j,i]$ is the desired target weight of the $j$th
+     constraint for the $i$th partition (i.e., that specified via -tpwgts).
+     For multilevel recursive bisection, the default value is 1 (i.e., load
+     imbalance of 1.001) for a single constraint and 10 (i.e., load imbalance
+     of 1.01) for multiple constraints. For multilevel $k$-way partitioning,
+     the default value is 30 (i.e., load imbalance of 1.03). For
+     \mapi{NodeND}, the default value is 200 (i.e., load imbalance of 1.20),
+     and the imbalance is that of the two parts of each bisection.
+
+  \item[options{[\tt METIS\_OPTION\_DROPEDGES]}]
+     %
+     Specifies if some of the edges with small weights are removed from the
+     successively coarser graphs. This option applies only to the
+     partitioning routines; \mapi{NodeND} ignores it.
+     \begin{Ventry}{9}{\rm}
+       \item[0]  Keeps all the edges [default].
+       \item[1]  Removes some of the edges with small weights.
+     \end{Ventry}
+
+  \item[options{[\tt METIS\_OPTION\_ONDISK]}]
+     %
+     Specifies if large graphs are stored on disk during the coarsening to
+     reduce the memory requirements. The files are created in the current
+     directory and are deleted when they are no longer needed.
+     \begin{Ventry}{9}{\rm}
+       \item[0]  Keeps all the graphs in memory [default].
+       \item[1]  Stores large graphs on disk.
+     \end{Ventry}
+
+  \item[options{[\tt METIS\_OPTION\_DBGLVL]}]
+     %
+     Specifies the amount of progress/debugging information that will be printed
+     during the execution of the algorithms. The default value is 0 (no
+     debugging/progress information). A non-zero value can be supplied that
+     is obtained by a bit-wise OR of the following values.
+     %
+     \begin{Ventry}{METIS\_DBG\_CONTIGINFO (256)}{\tt}
+       \item[METIS\_DBG\_INFO (1)]
+          Prints various diagnostic messages.
+       \item[METIS\_DBG\_TIME (2)]
+          Performs timing analysis.
+       \item[METIS\_DBG\_COARSEN (4)]
+          Displays various statistics during coarsening.
+       \item[METIS\_DBG\_REFINE (8)]
+          Displays various statistics during refinement.
+       \item[METIS\_DBG\_IPART (16)]
+          Displays various statistics during initial partitioning.
+       \item[METIS\_DBG\_MOVEINFO (32)]
+          Displays detailed information about vertex moves during
+          refinement.
+       \item[METIS\_DBG\_SEPINFO (64)]
+          Displays information about vertex separators.
+       \item[METIS\_DBG\_CONNINFO (128)]
+          Displays information related to the minimization of subdomain
+          connectivity.
+       \item[METIS\_DBG\_CONTIGINFO (256)]
+          Displays information related to the elimination of connected
+          components.
+     \end{Ventry}
+     Note that the numeric values are provided for use with the
+     \texttt{-dbglvl} option of \metis' stand-alone programs. For the API
+     routines it is sufficient to OR the above constants.
+
+\end{Lentry}
+\normalsize
+
+
+If an application does not want to take advantage of this capability, then
+it can just supply a \texttt{NULL} as the value for that parameter. For
+those applications that will like to modify certain elements of the
+algorithms, \metis provides the \mapi{SetDefaultOptions} routine to set
+the options to their default values. After that, the application can just
+modify the options that it is interested in modifying. This is illustrated
+as follows:
+\begin{verbatim}
+  idx_t options[METIS_NOPTIONS];
+
+  METIS_SetDefaultOptions(options);
+  options[METIS_OPTION_NSEPS] = 10;
+  options[METIS_OPTION_UFACTOR] = 100;
+
+  METIS_NodeND(..., options, ...)
+  ...
+\end{verbatim}
+
+\begin{table}[htb]
+\begin{center}
+\small
+\begin{tabular}{|l|r|r||l|r|}\hline
+Entry of \texttt{options} & C index & Fortran index & Constant & Value \\\hline\hline
+\texttt{METIS\_OPTION\_PTYPE} & 0 & 1 & \texttt{METIS\_PTYPE\_RB} & $0$ \\
+\texttt{METIS\_OPTION\_OBJTYPE} & 1 & 2 & \texttt{METIS\_PTYPE\_KWAY} & $1$ \\
+\texttt{METIS\_OPTION\_CTYPE} & 2 & 3 & \texttt{METIS\_OBJTYPE\_CUT} & $0$ \\
+\texttt{METIS\_OPTION\_IPTYPE} & 3 & 4 & \texttt{METIS\_OBJTYPE\_VOL} & $1$ \\
+\texttt{METIS\_OPTION\_RTYPE} & 4 & 5 & \texttt{METIS\_CTYPE\_RM} & $0$ \\
+\texttt{METIS\_OPTION\_DBGLVL} & 5 & 6 & \texttt{METIS\_CTYPE\_SHEM} & $1$ \\
+\texttt{METIS\_OPTION\_NIPARTS} & 6 & 7 & \texttt{METIS\_IPTYPE\_GROW} & $0$ \\
+\texttt{METIS\_OPTION\_NITER} & 7 & 8 & \texttt{METIS\_IPTYPE\_RANDOM} & $1$ \\
+\texttt{METIS\_OPTION\_NCUTS} & 8 & 9 & \texttt{METIS\_IPTYPE\_EDGE} & $2$ \\
+\texttt{METIS\_OPTION\_SEED} & 9 & 10 & \texttt{METIS\_IPTYPE\_NODE} & $3$ \\
+\texttt{METIS\_OPTION\_ONDISK} & 10 & 11 & \texttt{METIS\_RTYPE\_SEP2SIDED} & $2$ \\
+\texttt{METIS\_OPTION\_MINCONN} & 11 & 12 & \texttt{METIS\_RTYPE\_SEP1SIDED} & $3$ \\
+\texttt{METIS\_OPTION\_CONTIG} & 12 & 13 &  &  \\
+\texttt{METIS\_OPTION\_COMPRESS} & 13 & 14 & \texttt{METIS\_NOPTIONS} & $40$ \\
+\texttt{METIS\_OPTION\_CCORDER} & 14 & 15 &  &  \\
+\texttt{METIS\_OPTION\_PFACTOR} & 15 & 16 & \texttt{METIS\_OK} & $1$ \\
+\texttt{METIS\_OPTION\_NSEPS} & 16 & 17 & \texttt{METIS\_ERROR\_INPUT} & $-2$ \\
+\texttt{METIS\_OPTION\_UFACTOR} & 17 & 18 & \texttt{METIS\_ERROR\_MEMORY} & $-3$ \\
+\texttt{METIS\_OPTION\_NUMBERING} & 18 & 19 & \texttt{METIS\_ERROR} & $-4$ \\
+\texttt{METIS\_OPTION\_DROPEDGES} & 19 & 20 &  &  \\
+\texttt{METIS\_OPTION\_NO2HOP} & 20 & 21 &  &  \\
+\hline
+\end{tabular}
+\caption{The numeric values of the constants in \texttt{metis.h}. The Fortran
+index assumes an array whose first element has the index~1.}
+\label{tbl:optionvalues}
+\end{center}
+\end{table}
+
+
+%}}}1
+
+%=========================================================================
+\subsection{Graph data structure}
+\label{sec:library:csr}
+%=========================================================================
+%{{{1
+
+All of the graph partitioning and sparse matrix ordering routines in \metis
+take as input the adjacency structure of the graph and the weights of the
+vertices and edges (if any). 
+
+The adjacency structure of the graph is stored using the compressed storage
+format (CSR). The CSR format is a widely used scheme for storing sparse
+graphs. In this format the adjacency structure of a graph with $n$ vertices
+and $m$ edges is represented using two arrays {\tt xadj} and {\tt adjncy}.
+The {\tt xadj} array is of size $n+1$ whereas the {\tt adjncy} array is of
+size $2m$ (this is because for each edge between vertices $v$ and $u$ we
+actually store both $(v, u)$ and $(u, v)$). The two entries of an edge must
+have the same weight. The graph must not contain self-loops (\ie., edges that
+connect a vertex to itself) or multiple edges between the same pair of
+vertices. Note that \metis' API routines do not check these requirements.
+
+The adjacency structure of the graph is stored as follows. Assuming that
+vertex numbering starts from 0 (C style), then the adjacency list of vertex
+$i$ is stored in array {\tt adjncy} starting at index {\tt xadj[$i$]} and
+ending at (but not including) index {\tt xadj[$i+1$]} (\ie., {\tt
+adjncy[xadj[$i$]]} through and including {\tt adjncy[xadj[$i+1$]-1]}). That
+is, for each vertex $i$, its adjacency list is stored in consecutive
+locations in the array {\tt adjncy}, and the array {\tt xadj} is used to
+point to where it begins and where it ends. \figref{fig:csr}(b) illustrates
+the CSR format for the 15-vertex graph shown in \figref{fig:csr}(a).
+
+\begin{figure}[htb]
+\centerline{\includegraphics[width=5in]{./figures/csr.pdf}}
+\caption{An example of the CSR format for storing sparse graphs.}
+\label{fig:csr}
+\end{figure}
+
+The weights of the vertices (if any) are stored in an additional array
+called {\tt vwgt}. If {\em ncon} is the number of weights associated with
+each vertex, the array {\tt vwgt} contains $n*\mbox{\em ncon}$ elements
+(recall that $n$ is the number of vertices). The weights of the $i$th
+vertex are stored in {\em ncon} consecutive entries starting at location
+{\tt vwgt[$i*\mbox{\em ncon}$]}. Note that if each vertex has only a single
+weight, then {\tt vwgt} will contain $n$ elements, and {\tt vwgt[$i$]} will
+store the weight of the $i$th vertex. The vertex-weights must be integers
+greater or equal to zero. If all the vertices of the graph have the same
+weight (\ie., the graph is unweighted), then the {\tt vwgt} can be set to
+NULL.
+
+The weights of the edges (if any) are stored in an additional array called
+{\tt adjwgt}. This array contains $2m$ elements, and the weight of edge
+{\tt adjncy[$j$]} is stored at location {\tt adjwgt[$j$]}. The edge-weights
+must be integers greater than zero. If all the edges of the graph have the
+same weight (\ie., the graph is unweighted), then the {\tt adjwgt} can be
+set to NULL.
+
+%}}}1
+
+
+
+%=========================================================================
+\subsection{Mesh data structure}
+\label{sec:library:mesh}
+%=========================================================================
+%{{{1
+
+All of the mesh partitioning and mesh conversion routines in \metis take as
+input the element node array of a mesh. This element node array is stored
+using a pair of arrays called \texttt{eptr} and \texttt{eind}, which are
+similar to the \texttt{xadj} and \texttt{adjncy} arrays used for storing
+the adjacency structure of a graph. The size of the \texttt{eptr} array is
+$n+1$, where $n$ is the number of elements in the mesh. The size of the
+\texttt{eind} array is of size equal to the sum of the number of nodes in
+all the elements of the mesh. The list of nodes belonging to the $i$th
+element of the mesh are stored in consecutive locations of \texttt{eind}
+starting at position \texttt{eptr[i]} up to (but not including) position
+\texttt{eptr[i+1]}. This format makes it easy to specify meshes of any type
+of elements, including meshes with mixed element types that have different
+number of nodes per element. As it was the case with the format of the mesh
+file described in \secref{sec:usage:iformat:mesh}, the ordering of the
+nodes in each element is not important.
+
+%}}}1
+
+
+%=========================================================================
+\subsection{Partitioning objectives}
+\label{sec:library:objective}
+%=========================================================================
+%{{{1
+
+The partitioning algorithms in \metis can be used to compute a balanced
+$k$-way partitioning that minimizes either the number of edges that
+straddle partitions ({\em edgecut}) or the total communication volume ({\em
+totalv}). In the rest of this section we briefly describe these two
+objectives and provide some suggestions on when they should be used.
+
+%=========================================================================
+\paragraph{Minimizing the edgecut}
+
+Consider a graph $G = (V, E)$, and let $P$ be a vector of size $|V|$ such that
+$P[i]$ stores the number of the partition that vertex $i$ belongs to. 
+The {\em edgecut} of this partitioning is defined as the number of edges 
+that straddle partitions. That is, the number of edges $(v, u)$ for which
+$P[v] \neq P[u]$. If the graph has weights associated with the edges, then
+the edgecut is defined as the sum of the weight of these straddling edges.
+
+
+%=========================================================================
+\paragraph{Minimizing the total communication volume}
+
+Consider a graph $G = (V, E)$, and let $P$ be a vector of size $|V|$ such that
+$P[i]$ stores the number of the partition that vertex $i$ belongs to. 
+Let $V_b \subset V$ be the subset of interface (or border) vertices. That is,
+each vertex $v\in V_b$ is connected to at least one vertex that belongs to 
+a different partition. For each vertex $v \in V_b$ let $Nadj[v]$ be the number
+of domains other than $P[v]$ that the vertices adjacent to $v$ belong to.
+The {\em totalv} of this partitioning is defined as:
+\begin{equation}
+  \mbox{\em totalv} = \sum_{v\in V_b} Nadj[v]. \label{eqn:totalv}
+\end{equation}
+\eqnref{eqn:totalv} corresponds to the total communication volume incurred 
+by the partitioning because each interface vertex $v$ needs to be sent to all
+of its $Nadj[v]$ partitions.
+
+The above model can be extended to instances in which the amount of data
+that needs to be sent for each node is different. In particular, if $s_v$
+is the amount of data that needs to be sent for vertex $v$, referred to as
+the \emph{vertex size}, then \eqnref{eqn:totalv} can be re-written as:
+%
+\begin{equation}
+%
+  \mbox{\em totalv} = \sum_{v\in V_b} s_v Nadj[v]. \label{eqn:wtotalv}
+  %
+\end{equation}
+%
+\metis' API supports this weighted totalv model by using an array called
+{\tt vsize} such that the amount of data that needs to be sent due to the
+$i$th vertex is stored in {\tt vsize[$i$]}. Note that the amount of data
+that needs to be sent is different from the {\em weight} of the vertex. The
+former corresponds to communication cost whereas the later corresponds to
+the computational cost.
+
+Note that for partitioning algorithms to correctly minimize the totalv, the
+graph should reflect the true information exchange requirements of the
+underlying computations. For instance, the dual graph of a finite element
+mesh does not correctly model the underlying communication, whereas the
+nodal graph does.
+
+
+%=========================================================================
+\paragraph{Which one is better?}
+
+When partitioning is used to distribute a graph or a mesh among the
+processors of a parallel computer, the edgecut is only an approximation of
+the true communication cost resulting from the partitioning. On the other
+hand, by minimizing the totalv we can directly minimize the overall
+communication cost. Despite of that, for many graphs the solutions obtained
+by minimizing the edgecut or minimizing the totalv, are comparable. This is
+especially true for graphs corresponding to well-shaped finite element
+meshes. This is because for these graphs, the degrees of the various
+vertices are similar and the objectives of minimizing the edgecut or the
+totalv behave the same. On the other hand, if the vertex degrees vary
+significantly (e.g., graphs corresponding to linear programming matrices),
+then by minimizing the totalv we can obtain a significant reduction in the
+total communication volume.
+
+In terms of the amount of time required by these two partitioning objectives,
+minimizing the edgecut is faster than minimizing the totalv. For this reason,
+the totalv objective should be used only for problems in which it actually 
+reduces the overall communication volume.
+
+%}}}1
+
+\clearpage
+
+%=========================================================================
+\subsection{Graph partitioning routines}
+\label{sec:library:gpart}
+
+%------------------------------------------------------------------------------
+\addcontentsline{toc}{subsubsection}{\protect{\hspace{0.8cm}}\mapi{PartGraphRecursive}}
+\addcontentsline{toc}{subsubsection}{\protect{\hspace{0.8cm}}\mapi{PartGraphKway}}
+%{{{1
+\begin{tabbing}
+\hspace{1in} \= \hspace{1in}\\
+\texttt{int} {\sf\bf METIS\_PartGraphRecursive}(\idxt *nvtxs, \idxt *ncon, \idxt *xadj, \idxt *adjncy, \\
+  \> \idxt *vwgt, \idxt *vsize, \idxt *adjwgt, \idxt *nparts, \realt *tpwgts,\\
+  \> \realt *ubvec, \idxt *options, \idxt *objval, \idxt *part)\\
+  \\
+\texttt{int} {\sf\bf METIS\_PartGraphKway}(\idxt *nvtxs, \idxt *ncon, \idxt *xadj, \idxt *adjncy, \\
+  \> \idxt *vwgt, \idxt *vsize, \idxt *adjwgt, \idxt *nparts, \realt *tpwgts,\\
+  \> \realt *ubvec, \idxt *options, \idxt *objval, \idxt *part)
+\end{tabbing}
+
+\noindent
+\begin{description}
+\item[{\bf\sf Description}]\mbox{}\\
+   Is used to partition a graph into $k$ parts using either multilevel
+   recursive bisection or multilevel $k$-way partitioning. 
+
+\item[{\bf\sf Parameters}]\mbox{}\\
+  \vspace{-20pt} 
+  \begin{Lentry}
+    \item[nvtxs]
+       The number of vertices in the graph.
+
+    \item[ncon]
+       The number of balancing constraints. It should be at least 1.
+       
+    \item[xadj, adjncy]
+       The adjacency structure of the graph as described in \secref{sec:library:csr}.
+
+    \item[vwgt (\texttt{NULL})]
+       The weights of the vertices as described in \secref{sec:library:csr}.
+
+    \item[vsize (\texttt{NULL})]
+       The size of the vertices for computing the total communication volume as 
+       described in \secref{sec:library:objective}. The sizes are used only
+       when the objective is \texttt{METIS\_OBJTYPE\_VOL}.
+
+    \item[adjwgt (\texttt{NULL})]
+       The weights of the edges as described in \secref{sec:library:csr}.
+       The weights are ignored when the objective is
+       \texttt{METIS\_OBJTYPE\_VOL}.
+
+    \item[nparts]
+       The number of parts to partition the graph.
+
+    \item[tpwgts (\texttt{NULL})]
+      %
+      This is an array of size \emph{nparts}$\times$\emph{ncon} that
+      specifies the desired weight for each partition and constraint. The
+      \emph{target partition weight} for the $i$th partition and $j$th
+      constraint is specified at \texttt{tpwgts[i*ncon+j]} (the numbering
+      for both partitions and constraints starts from 0). For each
+      constraint, the sum of the \texttt{tpwgts[]} entries must be 1.0
+      (i.e., $\sum_i tpwgts[i*ncon+j] = 1.0$). Each entry must be greater
+      than 0.0.
+      
+      A \texttt{NULL} value can be passed to indicate that the graph should
+      be equally divided among the partitions.
+
+    \item[ubvec (\texttt{NULL})]
+      %
+      This is an array of size \emph{ncon} that specifies the allowed load
+      imbalance tolerance for each constraint. For the $i$th partition and 
+      $j$th constraint the allowed weight is the ubvec[j]*tpwgts[i*ncon+j]
+      fraction of the $j$th's constraint total weight. The load imbalances
+      must be greater than 1.0. 
+
+      A \texttt{NULL} value can be passed indicating that the load
+      imbalance tolerance for each constraint is the one specified by
+      \texttt{options[METIS\_OPTION\_UFACTOR]}. If that option is not set
+      either, the tolerance is 1.001 (for ncon=1) or 1.01 (for ncon$>$1) for
+      \mapi{PartGraphRecursive}, and 1.03 for \mapi{PartGraphKway}.
+
+
+    \item[options (\texttt{NULL})]
+       This is the array of options as described in \secref{sec:library:options}. 
+
+       The following options are valid for \mapi{PartGraphRecursive}:
+       \begin{verbatim}
+  METIS_OPTION_CTYPE, METIS_OPTION_IPTYPE, METIS_OPTION_NO2HOP,
+  METIS_OPTION_NCUTS, METIS_OPTION_NITER, METIS_OPTION_SEED,
+  METIS_OPTION_UFACTOR, METIS_OPTION_DROPEDGES,
+  METIS_OPTION_ONDISK, METIS_OPTION_NUMBERING,
+  METIS_OPTION_DBGLVL
+       \end{verbatim}
+
+       The following options are valid for \mapi{PartGraphKway}:
+       \begin{verbatim}
+  METIS_OPTION_OBJTYPE, METIS_OPTION_CTYPE, METIS_OPTION_NO2HOP,
+  METIS_OPTION_NCUTS, METIS_OPTION_NIPARTS, METIS_OPTION_NITER,
+  METIS_OPTION_UFACTOR, METIS_OPTION_MINCONN,
+  METIS_OPTION_CONTIG, METIS_OPTION_SEED,
+  METIS_OPTION_DROPEDGES, METIS_OPTION_ONDISK,
+  METIS_OPTION_NUMBERING, METIS_OPTION_DBGLVL
+       \end{verbatim}
+
+    \item[objval]
+       Upon successful completion, this variable stores the edge-cut or the
+       total communication volume of the partitioning solution. The value
+       returned depends on the partitioning's objective function.
+
+    \item[part]
+       This is a vector of size \emph{nvtxs} that upon successful completion 
+       stores the partition vector of the graph. The numbering of this vector 
+       starts from either 0 or 1, depending on the value of\\
+       \texttt{options[METIS\_OPTION\_NUMBERING]}. 
+  \end{Lentry}
+
+\item[{\bf\sf Returns}]\mbox{}\\
+   \vspace{-2em}
+   \begin{Ventry}{METIS\_ERROR\_MEMORY}{\tt}
+     \item[METIS\_OK]            Indicates that the function returned normally.
+     \item[METIS\_ERROR\_INPUT]  Indicates an input error.
+     \item[METIS\_ERROR\_MEMORY] Indicates that it could not allocate the
+                                 required memory.
+     \item[METIS\_ERROR]         Indicates some other type of error. 
+   \end{Ventry}
+\end{description}
+%}}}1
+\clearpage
+
+
+%=========================================================================
+\subsection{Mesh partitioning routines}
+\label{sec:library:mpart}
+
+%------------------------------------------------------------------------------
+\addcontentsline{toc}{subsubsection}{\protect{\hspace{0.8cm}}\mapi{PartMeshDual}}
+%{{{1
+\begin{tabbing}
+\hspace{1in} \= \hspace{1in}\\
+\texttt{int} {\sf\bf METIS\_PartMeshDual}(\idxt *ne, \idxt *nn, \idxt *eptr, \idxt *eind, 
+                                          \idxt *vwgt, \idxt *vsize, \\
+  \> \idxt *ncommon, \idxt *nparts, \realt *tpwgts, \idxt *options, \idxt *objval, \\
+  \> \idxt *epart, \idxt *npart)
+\end{tabbing}
+
+\noindent
+\begin{description}
+\item[{\bf\sf Description}]\mbox{}\\
+   This function is used to partition a mesh into $k$ parts based on a
+   partitioning of the mesh's dual graph. 
+
+\item[{\bf\sf Parameters}]\mbox{}\\
+  \vspace{-20pt} 
+  \begin{Lentry}
+    \item[ne]
+       The number of elements in the mesh.
+
+    \item[nn]
+       The number of nodes in the mesh.
+
+    \item[eptr, eind]
+       The pair of arrays storing the mesh as described in \secref{sec:library:mesh}.
+
+    \item[vwgt (\texttt{NULL})]
+       An array of size \emph{ne} specifying the weights of the elements. 
+       A \texttt{NULL} value can be passed to indicate that all elements have
+       an equal weight.
+       
+    \item[vsize (\texttt{NULL})]
+       An array of size \emph{ne} specifying the size of the elements that
+       is used for computing the total communication volume as 
+       described in \secref{sec:library:objective}.
+       A \texttt{NULL} value can be passed when the objective is cut or
+       when all elements have an equal size.
+
+    \item[ncommon]
+      %
+      Specifies the number of common nodes that two elements must have in
+      order to put an edge between them in the dual graph. Given two elements
+      $e_1$ and $e_2$, containing $n_1$ and $n_2$ nodes, respectively, then
+      an edge will connect the vertices in the dual graph corresponding to
+      $e_1$ and $e_2$ if the number of common nodes between them is greater
+      than or equal to $\min(ncommon, n_1-1, n_2-1)$.
+                                                  
+      A value of 1 indicates that two elements will be connected
+      via an edge as long as they share one node. However, this will tend to
+      create too many edges (increasing the memory and time requirements of
+      the partitioning). The user should select higher values that are better
+      suited for the element types of the mesh that wants to partition. For
+      example, for tetrahedron meshes, ncommon should be 3, which creates an
+      edge between two tets when they share a triangular face (i.e., 3 nodes).
+      A value that is less than 1 is replaced by 1.
+
+
+    \item[nparts]
+       The number of parts to partition the mesh.
+
+    \item[tpwgts (\texttt{NULL})]
+      %
+      This is an array of size \emph{nparts} that specifies the desired
+      weight for each partition. The \emph{target partition weight} for the
+      $i$th partition is specified at \texttt{tpwgts[i]} (the numbering for
+      the partitions starts from 0). The sum of the \texttt{tpwgts[]}
+      entries must be 1.0, and each entry must be greater than 0.0.
+      
+      A \texttt{NULL} value can be passed to indicate that the graph should
+      be equally divided among the partitions.
+
+    \item[options (\texttt{NULL})]
+       This is the array of options as described in \secref{sec:library:options}. 
+       The following options are valid:
+       \begin{verbatim}
+  METIS_OPTION_PTYPE, METIS_OPTION_OBJTYPE, METIS_OPTION_CTYPE,
+  METIS_OPTION_IPTYPE, METIS_OPTION_NO2HOP, METIS_OPTION_NCUTS,
+  METIS_OPTION_NIPARTS, METIS_OPTION_NITER,
+  METIS_OPTION_UFACTOR, METIS_OPTION_MINCONN,
+  METIS_OPTION_CONTIG, METIS_OPTION_SEED,
+  METIS_OPTION_DROPEDGES, METIS_OPTION_ONDISK,
+  METIS_OPTION_NUMBERING, METIS_OPTION_DBGLVL
+       \end{verbatim}
+       The options that apply to the selected partitioning method are those
+       listed for the corresponding routine in \secref{sec:library:gpart}.
+
+    \item[objval]
+       Upon successful completion, this variable stores either the edgecut
+       or the total communication volume of the dual graph's partitioning.
+
+    \item[epart]
+       This is a vector of size {\em ne} that upon successful completion 
+       stores the partition vector for the elements of the mesh. The numbering 
+       of this vector starts from either 0 or 1, depending on the value of\\
+       \texttt{options[METIS\_OPTION\_NUMBERING]}. 
+
+    \item[npart]
+       This is a vector of size {\em nn} that upon successful completion stores 
+       the partition vector for the nodes of the mesh. The numbering of this 
+       vector starts from either 0 or 1, depending on the value of\\
+       \texttt{options[METIS\_OPTION\_NUMBERING]}. 
+
+  \end{Lentry}
+
+\item[{\bf\sf Returns}]\mbox{}\\
+   \vspace{-2em}
+   \begin{Ventry}{METIS\_ERROR\_MEMORY}{\tt}
+     \item[METIS\_OK]            Indicates that the function returned normally.
+     \item[METIS\_ERROR\_INPUT]  Indicates an input error.
+     \item[METIS\_ERROR\_MEMORY] Indicates that it could not allocate the
+                                 required memory.
+     \item[METIS\_ERROR]         Indicates some other type of error. 
+   \end{Ventry}
+
+\end{description}
+%}}}1
+\clearpage
+
+%------------------------------------------------------------------------------
+\addcontentsline{toc}{subsubsection}{\protect{\hspace{0.8cm}}\mapi{PartMeshNodal}}
+%{{{1
+\begin{tabbing}
+\hspace{1in} \= \hspace{1in}\\
+\texttt{int} {\sf\bf METIS\_PartMeshNodal}(
+     \idxt *ne, \idxt *nn, \idxt *eptr, \idxt *eind, \idxt *vwgt, \idxt *vsize,\\
+  \> \idxt *nparts, \realt *tpwgts, \idxt *options, \idxt *objval, \idxt *epart, 
+     \idxt *npart)
+\end{tabbing}
+
+\noindent
+\begin{description}
+\item[{\bf\sf Description}]\mbox{}\\
+   This function is used to partition a mesh into $k$ parts based on a
+   partitioning of the mesh's nodal graph. 
+
+\item[{\bf\sf Parameters}]\mbox{}\\
+  \vspace{-20pt} 
+  \begin{Lentry}
+    \item[ne]
+       The number of elements in the mesh.
+
+    \item[nn]
+       The number of nodes in the mesh.
+
+    \item[eptr, eind]
+       The pair of arrays storing the mesh as described in \secref{sec:library:mesh}.
+
+    \item[vwgt (\texttt{NULL})]
+       An array of size \emph{nn} specifying the weights of the nodes. 
+       A \texttt{NULL} value can be passed to indicate that all nodes have
+       an equal weight.
+       
+    \item[vsize (\texttt{NULL})]
+       An array of size \emph{nn} specifying the size of the nodes that
+       is used for computing the total communication volume as 
+       described in \secref{sec:library:objective}.
+       A \texttt{NULL} value can be passed when the objective is cut or
+       when all nodes have an equal size.
+
+    \item[nparts]
+       The number of parts to partition the mesh.
+
+    \item[tpwgts (\texttt{NULL})]
+      %
+      This is an array of size \emph{nparts} that specifies the desired
+      weight for each partition. The \emph{target partition weight} for the
+      $i$th partition is specified at \texttt{tpwgts[i]} (the numbering for
+      the partitions starts from 0). The sum of the \texttt{tpwgts[]}
+      entries must be 1.0, and each entry must be greater than 0.0.
+      
+      A \texttt{NULL} value can be passed to indicate that the graph should
+      be equally divided among the partitions.
+
+    \item[options (\texttt{NULL})]
+       This is the array of options as described in \secref{sec:library:options}. 
+       The following options are valid:
+       \begin{verbatim}
+  METIS_OPTION_PTYPE, METIS_OPTION_OBJTYPE, METIS_OPTION_CTYPE,
+  METIS_OPTION_IPTYPE, METIS_OPTION_NO2HOP, METIS_OPTION_NCUTS,
+  METIS_OPTION_NIPARTS, METIS_OPTION_NITER,
+  METIS_OPTION_UFACTOR, METIS_OPTION_MINCONN,
+  METIS_OPTION_CONTIG, METIS_OPTION_SEED,
+  METIS_OPTION_DROPEDGES, METIS_OPTION_ONDISK,
+  METIS_OPTION_NUMBERING, METIS_OPTION_DBGLVL
+       \end{verbatim}
+       The options that apply to the selected partitioning method are those
+       listed for the corresponding routine in \secref{sec:library:gpart}.
+
+    \item[objval]
+       Upon successful completion, this variable stores either the edgecut
+       or the total communication volume of the nodal graph's partitioning.
+
+    \item[epart]
+       This is a vector of size {\em ne} that upon successful completion 
+       stores the partition vector for the elements of the mesh. The numbering 
+       of this vector starts from either 0 or 1, depending on the value of\\
+       \texttt{options[METIS\_OPTION\_NUMBERING]}. 
+
+    \item[npart]
+       This is a vector of size {\em nn} that upon successful completion stores 
+       the partition vector for the nodes of the mesh. The numbering of this 
+       vector starts from either 0 or 1, depending on the value of\\
+       \texttt{options[METIS\_OPTION\_NUMBERING]}. 
+
+  \end{Lentry}
+
+\item[{\bf\sf Returns}]\mbox{}\\
+   \vspace{-2em}
+   \begin{Ventry}{METIS\_ERROR\_MEMORY}{\tt}
+     \item[METIS\_OK]            Indicates that the function returned normally.
+     \item[METIS\_ERROR\_INPUT]  Indicates an input error.
+     \item[METIS\_ERROR\_MEMORY] Indicates that it could not allocate the
+                                 required memory.
+     \item[METIS\_ERROR]         Indicates some other type of error. 
+   \end{Ventry}
+
+\end{description}
+%}}}1
+\clearpage
+
+
+%=========================================================================
+\subsection{Sparse Matrix Reordering Routines}
+\label{sec:library:order}
+
+%------------------------------------------------------------------------------
+\addcontentsline{toc}{subsubsection}{\protect{\hspace{0.8cm}}\mapi{NodeND}}
+%{{{1
+\begin{tabbing}
+\hspace{1in} \= \hspace{1in}\\
+\texttt{int} {\sf\bf METIS\_NodeND}(\idxt *nvtxs, \idxt *xadj, \idxt *adjncy, \idxt *vwgt, \idxt *options, \\ 
+   \> \idxt *perm, \idxt *iperm)
+\end{tabbing}
+
+\noindent
+\begin{description}
+\item[{\bf\sf Description}]\mbox{}\\
+   This function computes fill reducing orderings of sparse matrices using
+   the multilevel nested dissection algorithm. 
+
+\item[{\bf\sf Parameters}]\mbox{}\\
+  \vspace{-20pt} 
+  \begin{Lentry}
+    \item[nvtxs]
+       The number of vertices in the graph.
+
+    \item[xadj, adjncy]
+       The adjacency structure of the graph as described in \secref{sec:library:csr}.
+
+    \item[vwgt (\texttt{NULL})]
+       An array of size {\em nvtxs} specifying the weights of the vertices.
+       If the graph is weighted, the nested dissection ordering computes
+       vertex separators that minimize the sum of the weights of the
+       vertices on the separators. 
+
+       A \texttt{NULL} can be passed to indicate a graph with equal weight
+       vertices (or unweighted).
+
+    \item[options (\texttt{NULL})]
+       This is the array of options as described in \secref{sec:library:options}. 
+       The following options are valid:
+       \begin{verbatim}
+  METIS_OPTION_CTYPE, METIS_OPTION_IPTYPE, METIS_OPTION_RTYPE,
+  METIS_OPTION_NO2HOP, METIS_OPTION_NSEPS, METIS_OPTION_NITER,
+  METIS_OPTION_UFACTOR, METIS_OPTION_COMPRESS,
+  METIS_OPTION_CCORDER, METIS_OPTION_SEED, METIS_OPTION_PFACTOR,
+  METIS_OPTION_ONDISK, METIS_OPTION_NUMBERING,
+  METIS_OPTION_DBGLVL
+       \end{verbatim}
+
+    \item[perm, iperm]
+       %
+       These are vectors, each of size {\em nvtxs}. Upon successful
+       completion, they store the fill-reducing permutation and
+       inverse-permutation. Let $A$ be the original matrix and $A'$ be the
+       permuted matrix. The arrays {\em perm} and {\em iperm} are defined
+       as follows. Row (column) $i$ of $A'$ is the $\mbox{perm}[i]$ row
+       (column) of $A$, and row (column) $i$ of $A$ is the
+       $\mbox{iperm}[i]$ row (column) of $A'$. The numbering of this vector
+       starts from either 0 or 1, depending on the value of
+       \texttt{options[METIS\_OPTION\_NUMBERING]}. 
+
+  \end{Lentry}
+
+\item[{\bf\sf Returns}]\mbox{}\\
+   \vspace{-2em}
+   \begin{Ventry}{METIS\_ERROR\_MEMORY}{\tt}
+     \item[METIS\_OK]            Indicates that the function returned normally.
+     \item[METIS\_ERROR\_INPUT]  Indicates an input error.
+     \item[METIS\_ERROR\_MEMORY] Indicates that it could not allocate the
+                                 required memory.
+     \item[METIS\_ERROR]         Indicates some other type of error. 
+   \end{Ventry}
+\end{description}
+%}}}1
+\clearpage
+
+
+%=========================================================================
+\subsection{Mesh-to-graph conversion routines}
+\label{sec:library:aux}
+
+%------------------------------------------------------------------------------
+\addcontentsline{toc}{subsubsection}{\protect{\hspace{0.8cm}}\mapi{MeshToDual}}
+%{{{1
+\begin{tabbing}
+\hspace{1in} \= \hspace{1in}\\
+\texttt{int} {\sf\bf METIS\_MeshToDual}(\idxt *ne, \idxt *nn, \idxt *eptr, \idxt *eind, \idxt *ncommon, \\
+  \> \idxt *numflag, \idxt **xadj, \idxt **adjncy)
+\end{tabbing}
+
+\noindent
+\begin{description}
+\item[{\bf\sf Description}]\mbox{}\\
+   This function is used to generate the dual graph of a mesh.
+   
+\item[{\bf\sf Parameters}]\mbox{}\\
+  \vspace{-20pt} 
+  \begin{Lentry}
+    \item[ne]
+       The number of elements in the mesh.
+
+    \item[nn]
+       The number of nodes in the mesh.
+
+    \item[eptr, eind]
+       The pair of arrays storing the mesh as described in \secref{sec:library:mesh}.
+
+    \item[ncommon]
+      %
+      Specifies the number of common nodes that two elements must have in
+      order to put an edge between them in the dual graph. Given two elements
+      $e_1$ and $e_2$, containing $n_1$ and $n_2$ nodes, respectively, then
+      an edge will connect the vertices in the dual graph corresponding to
+      $e_1$ and $e_2$ if the number of common nodes between them is greater
+      than or equal to $\min(ncommon, n_1-1, n_2-1)$.
+                                                  
+      A value of 1 indicates that two elements will be connected
+      via an edge as long as they share one node. However, this will tend to
+      create too many edges (increasing the memory and time requirements of
+      the partitioning). The user should select higher values that are better
+      suited for the element types of the mesh that wants to partition. For
+      example, for tetrahedron meshes, ncommon should be 3, which creates an
+      edge between two tets when they share a triangular face (i.e., 3 nodes).
+      A value that is less than 1 is replaced by 1.
+
+    \item[numflag]
+       Used to indicate which numbering scheme is used for \emph{eptr} and
+       \emph{eind}. The possible values are:
+       \begin{Ventry}{9}{\rm}
+         \item[0]  C-style numbering is assumed that starts from 0
+         \item[1]  Fortran-style numbering is assumed that starts from 1
+       \end{Ventry}
+
+    \item[xadj, adjncy]
+       These arrays store the adjacency structure of the generated dual
+       graph. The format is of the adjacency structure is described in 
+       \secref{sec:library:csr}. Memory for these arrays is allocated
+       by \metis' API using the standard \texttt{malloc} function.
+       It is the responsibility of the application to free this memory
+       by calling \texttt{free}. \metis provides the \mapi{Free} that
+       is a wrapper to C's \texttt{free} function.
+       
+  \end{Lentry}
+
+\item[{\bf\sf Returns}]\mbox{}\\
+   \vspace{-2em}
+   \begin{Ventry}{METIS\_ERROR\_MEMORY}{\tt}
+     \item[METIS\_OK]            Indicates that the function returned normally.
+     \item[METIS\_ERROR\_INPUT]  Indicates an input error.
+     \item[METIS\_ERROR\_MEMORY] Indicates that it could not allocate the
+                                 required memory.
+     \item[METIS\_ERROR]         Indicates some other type of error. 
+   \end{Ventry}
+
+\end{description}
+%}}}1
+\clearpage
+
+%------------------------------------------------------------------------------
+\addcontentsline{toc}{subsubsection}{\protect{\hspace{0.8cm}}\mapi{MeshToNodal}}
+%{{{1
+\begin{tabbing}
+\hspace{1in} \= \hspace{1in}\\
+\texttt{int} {\sf\bf METIS\_MeshToNodal}(\idxt *ne, \idxt *nn, \idxt *eptr, \idxt *eind, \idxt *numflag, \\ 
+  \> \idxt **xadj, \idxt **adjncy)
+\end{tabbing}
+
+\noindent
+\begin{description}
+\item[{\bf\sf Description}]\mbox{}\\
+   This function is used to generate the nodal graph of a mesh.
+   
+\item[{\bf\sf Parameters}]\mbox{}\\
+  \vspace{-20pt} 
+  \begin{Lentry}
+    \item[ne]
+       The number of elements in the mesh.
+
+    \item[nn]
+       The number of nodes in the mesh.
+
+    \item[eptr, eind]
+       The pair of arrays storing the mesh as described in \secref{sec:library:mesh}.
+
+    \item[numflag]
+       Used to indicate which numbering scheme is used for \emph{eptr} and
+       \emph{eind}. The possible values are:
+       \begin{Ventry}{9}{\rm}
+         \item[0]  C-style numbering is assumed that starts from 0
+         \item[1]  Fortran-style numbering is assumed that starts from 1
+       \end{Ventry}
+
+    \item[xadj, adjncy]
+       These arrays store the adjacency structure of the generated graph. 
+       The format is of the adjacency structure is described in 
+       \secref{sec:library:csr}. Memory for these arrays is allocated
+       by \metis' API using the standard \texttt{malloc} function.
+       It is the responsibility of the application to free this memory
+       by calling \texttt{free}. \metis provides the \mapi{Free} that
+       is a wrapper to C's \texttt{free} function.
+       
+  \end{Lentry}
+
+\item[{\bf\sf Returns}]\mbox{}\\
+   \vspace{-2em}
+   \begin{Ventry}{METIS\_ERROR\_MEMORY}{\tt}
+     \item[METIS\_OK]            Indicates that the function returned normally.
+     \item[METIS\_ERROR\_INPUT]  Indicates an input error.
+     \item[METIS\_ERROR\_MEMORY] Indicates that it could not allocate the
+                                 required memory.
+     \item[METIS\_ERROR]         Indicates some other type of error. 
+   \end{Ventry}
+
+\end{description}
+%}}}1
+\clearpage
+
+
+%=========================================================================
+\subsection{Utility routines}
+\label{sec:library:utility}
+
+%------------------------------------------------------------------------------
+\addcontentsline{toc}{subsubsection}{\protect{\hspace{0.8cm}}\mapi{SetDefaultOptions}}
+%{{{1
+\begin{tabbing}
+\hspace{1in} \= \hspace{1in}\\
+\texttt{int} {\sf\bf METIS\_SetDefaultOptions}(\idxt options[\texttt{METIS\_NOPTIONS}])
+\end{tabbing}
+
+\noindent
+\begin{description}
+\item[{\bf\sf Description}]\mbox{}\\
+   Initializes the options array into its default values.
+   
+\item[{\bf\sf Parameters}]\mbox{}\\
+  \vspace{-20pt} 
+  \begin{Lentry}
+    \item[options]
+       The array of options that will be initialized. Its size should be
+       at least \texttt{METIS\_NOPTIONS}.
+  \end{Lentry}
+
+\item[{\bf\sf Returns}]\mbox{}\\
+   \vspace{-2em}
+   \begin{Ventry}{METIS\_OK}{\tt}
+     \item[METIS\_OK]            Indicates that the function returned normally.
+   \end{Ventry}
+
+\end{description}
+%}}}1
+\vspace{5ex}
+
+%------------------------------------------------------------------------------
+\addcontentsline{toc}{subsubsection}{\protect{\hspace{0.8cm}}\mapi{Free}}
+%{{{1
+\begin{tabbing}
+\hspace{1in} \= \hspace{1in}\\
+\texttt{int} {\sf\bf METIS\_Free}(\texttt{void} *ptr)
+\end{tabbing}
+
+\noindent
+\begin{description}
+\item[{\bf\sf Description}]\mbox{}\\
+   Frees the memory that was allocated by either the \mapi{MeshToDual} or
+   the \mapi{MeshToNodal} routines for returning the dual or nodal graph of
+   a mesh.
+   
+\item[{\bf\sf Parameters}]\mbox{}\\
+  \vspace{-20pt} 
+  \begin{Lentry}
+    \item[ptr]
+       The pointer to be freed. This pointer should be one of the
+       \texttt{xadj} or \texttt{adjncy} returned by \metis' API routines.
+  \end{Lentry}
+
+\item[{\bf\sf Returns}]\mbox{}\\
+   \vspace{-2em}
+   \begin{Ventry}{METIS\_OK}{\tt}
+     \item[METIS\_OK]            Indicates that the function returned normally.
+   \end{Ventry}
+
+\end{description}
+%}}}1
+\clearpage
+
+
+
+
+\clearpage
+%*************************************************************************
+\section{System requirements and contact information}
+\label{sec:epiloge}
+%*************************************************************************
+%{{{1
+
+\metis is written entirely in ANSI~C, and is portable on most Unix systems
+that have an ANSI~C compiler (the GNU~C compiler will do). It has been
+tested on Linux, SunOS, and OSX. Instructions on how to build and install
+\metis can be found in the file {\tt README.md} of the distribution and, for
+Windows, in the file {\tt BUILD-Windows.txt}. \metis requires the GKlib
+library, which must be built and installed first. GKlib is available at
+\href{https://github.com/KarypisLab/GKlib}{https://github.com/KarypisLab/GKlib}.
+
+\metis has been extensively tested on a number of different architectures. However,
+even though \metis contains no known bugs, this does not mean that all of its bugs
+have been found and fixed. If you have any problems, please send email to
+\href{mailto:karypis@cs.umn.edu}{karypis@cs.umn.edu} with a brief description of the
+problem. Also, any future updates to \metis will be made available on WWW at
+\href{https://github.com/KarypisLab/METIS}{https://github.com/KarypisLab/METIS}.
+
+%}}}1
+
+
+%******************************************************************************
+\section{Copyright \& license notice}
+\label{sec:license}
+%******************************************************************************
+%{{{1
+
+\metis is copyrighted by the Regents of the University of Minnesota. 
+It is licensed under the Apache License, Version 2.0 (the ``License'');
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at: 
+\href{http://www.apache.org/licenses/LICENSE-2.0}{http://www.apache.org/licenses/LICENSE-2.0}.
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+implied. See the License for the specific language governing
+permissions and limitations under the License.
+
+% It can be freely used for educational and research purposes by non-profit
+% institutions and US government agencies only. Other organizations are
+% allowed to use \metis only for evaluation purposes, and any further uses
+% will require prior approval. The software may not be sold or redistributed
+% without prior approval. One may make copies of the software for their use
+% provided that the copies, are not sold or distributed, are used under the
+% same terms and conditions.
+% 
+% As unestablished research software, this code is provided on an ``as is''
+% basis without warranty of any kind, either expressed or implied. The
+% downloading, or executing any part of this software constitutes an implicit
+% agreement to these terms. These terms and conditions are subject to change
+% at any time without prior notice.
+
+%}}}1
+
+
+
+%*************************************************************************
+{
+\bibliographystyle{plain}
+\bibliography{manual}
+}
+
+
+
+\end{document}

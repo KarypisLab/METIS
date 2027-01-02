@@ -1,0 +1,49 @@
+
+
+% PROGRAM
+%
+\newcounter{program}[section]
+\def\theprogram{\thesection.\@arabic\c@program}
+
+\def\fps@program{tbp}
+\def\ftype@program{4}
+\def\ext@program{lot}
+\def\fnum@program{Program \theprogram}
+\def\program{\@float{program}}
+\let\endprogram\end@float
+\@namedef{program*}{\@dblfloat{program}}
+\@namedef{endprogram*}{\end@dblfloat}
+
+%%
+
+
+% ALGORITHM
+%
+\newcounter{algorithm}[section]
+\def\thealgorithm{\thesection.\@arabic\c@algorithm}
+
+\def\fps@algorithm{tbp}
+\def\ftype@algorithm{5}
+\def\ext@algorithm{lot}
+\def\fnum@algorithm{Algorithm \thealgorithm}
+\def\algorithm{\@float{algorithm}}
+\let\endalgorithm\end@float
+\@namedef{algorithm*}{\@dblfloat{algorithm}}
+\@namedef{endalgorithm*}{\end@dblfloat}
+
+%%
+
+%
+% Programs and such
+%
+\def\programcode{\hrule height .8pt\vspace{4pt}\list{}{%
+%\topsep \exampletopsep
+\rightmargin=0pt
+\leftmargin=2pc}%
+\item[]
+\tabbing
+\hskip 1pc \= \hskip 1pc \= \hskip .5cm \= \hskip .5cm \= \hskip .5cm \= %
+\hskip .5cm \= \hskip .5cm \= \hskip .5cm \= \hskip .5cm \= \hskip .5cm \= \kill}
+
+\def\endprogramcode{\endtabbing\endlist\vspace{-6pt}\hrule height .8pt\vspace{8pt}}
+

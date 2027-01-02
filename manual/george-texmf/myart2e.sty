@@ -1,0 +1,239 @@
+%\usepackage[heavybold,noTS1]{mathtime}
+\usepackage{times}
+\usepackage{newlfont,setspace,pifont,george,progsty}
+\usepackage{fancybox,ifthen,calc,psboxit,shadow,verbatim,xspace}
+\usepackage{graphics}
+\usepackage{epsfig}
+\usepackage{psfrag}
+\usepackage[para,flushleft]{threeparttable}
+
+%\DeclareMathAlphabet{\mbf}{MY1}{mtt}{ub}{it}
+
+\raggedbottom
+\setstretch{1.05}
+
+%
+% Font decleration
+%
+\def\bsf{\sffamily\bfseries}
+\def\capttitlefont{\fontencoding{T1}\fontfamily{phv}\fontseries{bc}\fontshape{n}\fontsize{10}{12pt}\selectfont}
+\def\captfont{\fontencoding{T1}\fontfamily{phv}\fontseries{mc}\fontshape{n}\fontsize{10}{12pt}\selectfont}
+\def\sectionfont{\fontencoding{T1}\fontfamily{phv}\fontseries{b}\fontshape{n}\fontsize{12}{14pt}\selectfont}
+\def\subsectionfont{\fontencoding{T1}\fontfamily{phv}\fontseries{b}\fontshape{n}\fontsize{11}{13pt}\selectfont}
+\def\subsubsectionfont{\fontencoding{T1}\fontfamily{phv}\fontseries{b}\fontshape{n}\fontsize{10}{12pt}\selectfont}
+\def\paragraphfont{\fontencoding{T1}\fontfamily{phv}\fontseries{b}\fontshape{n}\fontsize{10}{12pt}\selectfont}
+\def\titlefont{\fontencoding{T1}\fontfamily{pag}\fontseries{b}\fontshape{n}\fontsize{14}{16}\selectfont}
+\def\subtitlefont{\fontencoding{T1}\fontfamily{pag}\fontseries{b}\fontshape{n}\fontsize{13}{15pt}\selectfont}
+\def\nineavantbook{\fontencoding{T1}\fontfamily{pag}\fontseries{m}\fontshape{n}\fontsize{9}{11pt}\selectfont}
+\def\nineavantbold{\fontencoding{T1}\fontfamily{pag}\fontseries{b}\fontshape{n}\fontsize{9}{11pt}\selectfont}
+
+
+\setlength{\textheight}{9.0in}
+\setlength{\textwidth}{6.5in}
+\setlength{\columnsep}{1.5pc}
+%\setlength{\footheight}{0.0in}
+\setlength{\topmargin}{0.0in}
+\setlength{\headheight}{0.0in}
+\setlength{\headsep}{0.0in}
+\setlength{\oddsidemargin}{0.0in}
+\setlength{\marginparwidth}{0.0pt}
+\setlength{\parindent}{1pc}
+\setlength{\parsep}{0.0in}
+\setlength{\floatsep}{8pt}
+\setlength{\textfloatsep}{10pt}
+\setlength{\intextsep}{10pt}
+\setlength{\dblfloatsep}{15pt}
+\setlength{\dbltextfloatsep}{15pt}
+\setlength{\doublerulesep}{\arrayrulewidth}
+%\setlength{\arrayrulewidth}{1.5pt}
+
+\makeatletter
+
+%
+% Bibliography layout
+%
+\def\thebibliography#1{\section*{\refname\@mkboth
+  {\uppercase{\refname}}{\uppercase{\refname}}}\list
+  {\@biblabel{\arabic{enumiv}}}{\settowidth\labelwidth{\@biblabel{#1}}%
+    \leftmargin\labelwidth
+    \advance\leftmargin\labelsep
+    \usecounter{enumiv}%
+    \let\p@enumiv\@empty
+    \def\theenumiv{\arabic{enumiv}}}%
+    \def\newblock{\hskip .11em plus.33em minus.07em}%
+    \sloppy\clubpenalty4000\widowpenalty4000
+    \def\itemsep{0pt}%
+    \def\parsep{0pt}%
+    \sfcode`\.=1000\relax}
+
+\def\endthebibliography{%
+  \def\@noitemerr{\@warning{Empty `thebibliography' environment}}%
+  \endlist}
+
+%
+% Caption layout
+%
+\long\def\@makecaption#1#2{%
+   \vskip 10\p@
+   \setbox\@tempboxa\hbox{{\capttitlefont #1}: {\captfont #2}}%
+   \ifdim \wd\@tempboxa >\hsize
+       {\capttitlefont #1}: {\captfont #2}\par
+     \else
+       \hbox to\hsize{\hfil\box\@tempboxa\hfil}%
+   \fi}
+
+
+%
+% Font sizes 
+%
+\def\@normalsize{\@setsize\normalsize{12pt}\xpt\@xpt
+\abovedisplayskip 10pt plus2pt minus5pt\belowdisplayskip \abovedisplayskip
+\abovedisplayshortskip \z@ plus3pt\belowdisplayshortskip 6pt plus3pt minus3pt\let\@listi\@listI}
+
+%
+% Sectioning Commands
+%
+\def\section{\@startsection {section}{1}{\z@}{-14pt plus 1pt minus 1pt}{5pt}{\sectionfont}}
+\def\subsection{\@startsection {subsection}{2}{\z@}{-12pt plus 1pt minus 1pt}{2pt}{\subsectionfont}}
+\def\subsubsection{\@startsection {subsubsection}{3}{\z@}{-10pt plus 2pt minus 2pt}{2pt}{\subsubsectionfont}}
+\def\paragraph{\@startsection {paragraph}{4}{\z@}{-10pt plus 2pt minus 2pt}{-1pc}{\paragraphfont}}
+
+
+%     *****************************************
+%     *              THE TITLE                *
+%     *****************************************
+%
+% The user defines the title, author, date by the declarations \title{NAME},
+% \author{NAME} and \date{DATE}.  Inside these, he can use the \thanks
+% command to make footnoted acknowledgements, notice of address, etc.
+% The \maketitle command produces the actual title.  Note: multiple authors
+% are separated with the \and command.
+\def\title#1{\gdef\@title{#1}}
+\def\author#1{\gdef\@author{#1}}
+
+\def\subtitle#1{\gdef\@subtitle{#1}}
+\gdef\@subtitle{\ }
+
+\def\address#1{\gdef\@address{#1}}
+\gdef\@address{\ }
+
+\def\email#1{\gdef\@email{#1}}
+\gdef\@email{\ }
+
+\def\date#1{\gdef\@date{#1}}
+\gdef\@date{Last updated on~\datetime} 		% Default
+
+\def\titlehead#1{\gdef\@titlehead{#1}}
+\gdef\@titlehead{\ }
+
+\def\titlefoot#1{\gdef\@titlefoot{#1}}
+\gdef\@titlefoot{\ }
+
+
+\def\thanks#1{\footnotemark\begingroup
+\def\protect{\noexpand\protect\noexpand}\xdef\@thanks{\@thanks
+  \protect\footnotetext[\the\c@footnote]{#1}}\endgroup}
+\def\@thanks{}
+
+% GK: The following will not work with my setup
+\def\and{%%                             % \begin{tabular}
+\end{tabular}\hskip 1em plus.17fil\begin{tabular}[t]{c}%% \end{tabular}
+}
+
+
+\def\@maketitle{\newpage
+ \null
+ \@titlehead
+ \vskip 2em
+ \begin{center}%
+  {\titlefont \@title \par}%
+  {\subtitlefont \@subtitle \par}%
+  \vskip .5em
+  {\lineskip .5em 
+    {\large\sf      \begin{tabular}[t]{c} \@author  \end{tabular}}\par
+    {\large\upshape \begin{tabular}[t]{c} \@address \end{tabular}}\par
+    {\upshape       \begin{tabular}[t]{c} \@email   \end{tabular}}\par
+  }%
+  \vskip 1em
+  {\large \@date}%
+ \end{center}%
+ \vskip 2em
+ \@titlefoot
+ \par
+ \vskip 1.5em}
+
+
+%
+% Abstract
+%
+\def\abstract{%
+\begin{center}%
+{\bsf \abstractname\vspace{-.5em}\vspace{\z@}}%
+\end{center}%
+\small
+\quotation}
+
+\def\endabstract{\endquotation}
+
+%
+% Keywords
+%
+\def\keywords#1{\begin{quote} \noindent {\bsf Keywords:} {\rm\normalsize #1} \end{quote}}
+
+
+%
+% Sectioning Commands
+%
+\def\descriptionlabel#1{\hspace\labelsep \bsf #1}
+
+%
+% Spacing
+%
+\def\setspace#1{\setstretch{#1}}
+
+
+%
+% Compact lists
+%
+\newenvironment{compactlist}%
+{\begin{list}{}%
+{\def\labelwidth{15pt}%
+ \leftmargin\labelwidth
+ \advance\leftmargin\labelsep
+ \def\itemsep{5pt}%
+ \def\parsep{0pt}}}%
+{\end{list}}
+
+
+%
+% Ventry as described in LaTeX Companion pp 63
+%
+\newenvironment{Ventry}[2]%
+  {\begin{list}{}{\renewcommand{\makelabel}[1]{#2{##1}\hfil}%
+    \settowidth{\labelwidth}{#2{#1}}%
+    \setlength{\labelsep}{10pt}
+    \setlength{\leftmargin}{\labelwidth+\labelsep}}}%
+  {\end{list}}
+
+
+%
+% Lentry as described in LaTeX Companion pp 64
+%
+\newlength{\Mylen}
+\newcommand{\Lentrylabel}[1]{%
+  \settowidth{\Mylen}{\bf{#1}}%
+  \ifthenelse{\lengthtest{\Mylen > \labelwidth}}%
+    {\parbox[b]{\labelwidth}%  term > labelwidth
+      {\makebox[0pt][l]{\bf{#1}}\\}}%
+    {\bf{#1}}%                term < labelwidth
+  \hfil\relax}
+\newenvironment{Lentry}
+  {\begin{list}{}%
+    {\renewcommand{\makelabel}{\Lentrylabel}%
+     \setlength{\labelwidth}{40pt}%
+     \setlength{\leftmargin}{\labelwidth+\labelsep}}}%
+  {\end{list}}
+
+
+
+\makeatother

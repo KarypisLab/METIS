@@ -1,0 +1,10 @@
+# Intermediate files of a manual build ("make" in this directory).
+# manual.pdf is tracked.
+manual.aux
+manual.bbl
+manual.blg
+manual.fdb_latexmk
+manual.fls
+manual.log
+manual.out
+manual.toc
