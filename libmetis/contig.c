@@ -398,6 +398,11 @@ void EliminateComponents(ctrl_t *ctrl, graph_t *graph)
 
     /* Assign the heaviest component of each partition to its original partition */
     for (ntodo=0, i=0; i<nparts; i++) {
+      /* An empty partition has no component to keep, and bestcid would stay
+         at -1 for it. */
+      if (pcptr[i+1] == pcptr[i])
+        continue;
+
       if (pcptr[i+1]-pcptr[i] == 1)
         bestcid = pcind[pcptr[i]];
       else {

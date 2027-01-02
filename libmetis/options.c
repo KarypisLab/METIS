@@ -85,7 +85,13 @@ ctrl_t *SetupCtrl(moptype_et optype, idx_t *options, idx_t ncon, idx_t nparts,
   ctrl->seed      = GETOPTION(options, METIS_OPTION_SEED, -1);
   ctrl->dbglvl    = GETOPTION(options, METIS_OPTION_DBGLVL, 0);
   ctrl->numflag   = GETOPTION(options, METIS_OPTION_NUMBERING, 0);
-  ctrl->dropedges = GETOPTION(options, METIS_OPTION_DROPEDGES, 0);
+
+  /* Dropping edges during coarsening applies to partitioning only. A vertex
+     separator that is computed on a coarse graph without some of its edges
+     need not separate the finer graph, so nested dissection ignores the
+     option. */
+  ctrl->dropedges = (optype == METIS_OP_OMETIS ? 0 :
+                        GETOPTION(options, METIS_OPTION_DROPEDGES, 0));
 
   /* set non-option information */
   ctrl->optype  = optype;

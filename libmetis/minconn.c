@@ -509,8 +509,11 @@ void MoveGroupMinConnForCut(ctrl_t *ctrl, graph_t *graph, idx_t to, idx_t nind,
       if (mynbrs[k].pid == to)
         break;
     }
-    if (k == myrinfo->nnbrs) {
-      ASSERT(k < xadj[i+1]-xadj[i]);
+    if (k == myrinfo->nnbrs && myrinfo->id > 0) {
+      /* 'to' is not adjacent to i, so it gets an entry, which becomes the
+         entry of 'from' once i has moved. A slot is free, because i has a
+         neighbor in 'from' and thus fewer adjacent subdomains than edges. */
+      ASSERT(k < gk_min(ctrl->nparts, xadj[i+1]-xadj[i]));
       mynbrs[k].pid = to;
       mynbrs[k].ed  = 0;
       myrinfo->nnbrs++;
@@ -520,15 +523,26 @@ void MoveGroupMinConnForCut(ctrl_t *ctrl, graph_t *graph, idx_t to, idx_t nind,
     iaxpy(graph->ncon,  1, graph->vwgt+i*graph->ncon, 1, graph->pwgts+to*graph->ncon,   1);
     iaxpy(graph->ncon, -1, graph->vwgt+i*graph->ncon, 1, graph->pwgts+from*graph->ncon, 1);
 
-    /* Update mincut */
-    graph->mincut -= mynbrs[k].ed-myrinfo->id;
+    if (k == myrinfo->nnbrs) {
+      /* i has no neighbor in 'to' and none in 'from'. Its id, its ed, and its
+         neighbor list do not change, and neither does the cut, so no entry is
+         created for 'to'. The list can be full here (every neighbor in a
+         different subdomain), and an entry would be written past its end. */
+      where[i] = to;
+      if (bndptr[i] == -1)
+        BNDInsert(nbnd, bndind, bndptr, i);
+    }
+    else {
+      /* Update mincut */
+      graph->mincut -= mynbrs[k].ed-myrinfo->id;
 
-    /* Update subdomain connectivity graph to reflect the move of 'i' */
-    UpdateEdgeSubDomainGraph(ctrl, from, to, myrinfo->id-mynbrs[k].ed, NULL);
+      /* Update subdomain connectivity graph to reflect the move of 'i' */
+      UpdateEdgeSubDomainGraph(ctrl, from, to, myrinfo->id-mynbrs[k].ed, NULL);
 
-    /* Update ID/ED and BND related information for the moved vertex */
-    UpdateMovedVertexInfoAndBND(i, from, k, to, myrinfo, mynbrs, where, nbnd, 
-        bndptr, bndind, BNDTYPE_REFINE);
+      /* Update ID/ED and BND related information for the moved vertex */
+      UpdateMovedVertexInfoAndBND(i, from, k, to, myrinfo, mynbrs, where, nbnd,
+          bndptr, bndind, BNDTYPE_REFINE);
+    }
 
     /* Update the degrees of adjacent vertices */
     for (j=xadj[i]; j<xadj[i+1]; j++) {
@@ -597,8 +611,10 @@ void MoveGroupMinConnForVol(ctrl_t *ctrl, graph_t *graph, idx_t to, idx_t nind,
     if (k == myrinfo->nnbrs) {
       //printf("Missing neighbor\n");
 
-      if (myrinfo->nid > 0)
-        xgain -= vsize[i];
+      /* 'to' is not adjacent to i, so the move does not remove a subdomain
+         from those that i is adjacent to, and it adds 'from' to them when i
+         has a neighbor there. */
+      xgain = (myrinfo->nid > 0 ? -vsize[i] : 0);
 
       /* determine the volume gain resulting from that move */
       for (j=xadj[i]; j<xadj[i+1]; j++) {

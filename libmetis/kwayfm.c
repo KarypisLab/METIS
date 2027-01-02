@@ -1552,17 +1552,27 @@ void KWayVolUpdate(ctrl_t *ctrl, graph_t *graph, idx_t v, idx_t from,
   /*======================================================================
    * Update the id/ed of vertex 'v'
    *=====================================================================*/
-  if (myidx == -1) {
-    myidx = myrinfo->nnbrs++;
-    ASSERT(myidx < xadj[v+1]-xadj[v]);
-    mynbrs[myidx].ned = 0;
+  /* When 'to' is not adjacent to v and v has no neighbor in 'from', the nid,
+     the ned, and the neighbor list of v do not change, so no entry is created
+     for 'to'. The list can be full in that case (every neighbor in a different
+     subdomain), and an entry would be written past its end. Only the group
+     moves of minconn.c and contig.c pass a 'to' that is not adjacent to v. */
+  if (myidx != -1 || myrinfo->nid > 0) {
+    if (myidx == -1) {
+      /* The new entry becomes the entry of 'from' below. A slot is free,
+         because v has a neighbor in 'from' and thus fewer adjacent subdomains
+         than edges. */
+      myidx = myrinfo->nnbrs++;
+      ASSERT(myidx < gk_min(ctrl->nparts, xadj[v+1]-xadj[v]));
+      mynbrs[myidx].ned = 0;
+    }
+    myrinfo->ned += myrinfo->nid-mynbrs[myidx].ned;
+    SWAP(myrinfo->nid, mynbrs[myidx].ned, j);
+    if (mynbrs[myidx].ned == 0)
+      mynbrs[myidx] = mynbrs[--myrinfo->nnbrs];
+    else
+      mynbrs[myidx].pid = from;
   }
-  myrinfo->ned += myrinfo->nid-mynbrs[myidx].ned;
-  SWAP(myrinfo->nid, mynbrs[myidx].ned, j);
-  if (mynbrs[myidx].ned == 0) 
-    mynbrs[myidx] = mynbrs[--myrinfo->nnbrs];
-  else
-    mynbrs[myidx].pid = from;
 
 
   /*======================================================================
